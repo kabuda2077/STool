@@ -1,0 +1,29 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="STool.App.DesignSystem.Controls.StatePanel"
+             x:Name="StateRoot"
+             HorizontalAlignment="Center"
+             VerticalAlignment="Center">
+  <StackPanel Spacing="10" HorizontalAlignment="Center" MaxWidth="360">
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8">
+      <Ellipse x:Name="StatusDot"
+               Width="6"
+               Height="6"
+               VerticalAlignment="Center"
+               Fill="{Binding DotBrush, ElementName=StateRoot}" />
+      <TextBlock Text="{Binding Title, ElementName=StateRoot}"
+                 FontSize="13"
+                 FontWeight="Bold"
+                 Foreground="{StaticResource TextPrimaryBrush}" />
+    </StackPanel>
+    <TextBlock Text="{Binding Description, ElementName=StateRoot}"
+               FontSize="12"
+               FontWeight="Normal"
+               Foreground="{StaticResource TextMutedBrush}"
+               TextAlignment="Center"
+               TextWrapping="Wrap" />
+    <ContentPresenter Content="{Binding ActionsContent, ElementName=StateRoot}"
+                      HorizontalAlignment="Center"
+                      Margin="0,4,0,0" />
+  </StackPanel>
+</UserControl>

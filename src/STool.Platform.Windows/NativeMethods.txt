@@ -1,0 +1,16 @@
+RegisterHotKey
+UnregisterHotKey
+RegisterClassExW
+UnregisterClassW
+CreateWindowExW
+DestroyWindow
+DefWindowProcW
+GetMessageW
+TranslateMessage
+DispatchMessageW
+PostMessageW
+PostQuitMessage
+GetModuleHandleW
+WM_HOTKEY
+WM_APP
+HOT_KEY_MODIFIERS

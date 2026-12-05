@@ -1,0 +1,37 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="STool.App.DesignSystem.Controls.FeedbackPill"
+             HorizontalAlignment="Center"
+             VerticalAlignment="Bottom"
+             Margin="0,0,0,44"
+             IsHitTestVisible="False">
+  <Border x:Name="PillBorder"
+          Height="30"
+          Padding="12,0"
+          CornerRadius="15"
+          Background="{StaticResource BgSurfaceBrush}"
+          BorderBrush="{StaticResource BorderBrushDefault}"
+          BorderThickness="1"
+          BoxShadow="0 4 14 0 #1A18181D"
+          Opacity="0"
+          IsVisible="False">
+    <Border.Transitions>
+      <Transitions>
+        <DoubleTransition Property="Opacity" Duration="0:0:0.16" />
+      </Transitions>
+    </Border.Transitions>
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="7">
+      <Ellipse x:Name="ToneDot"
+               Width="6"
+               Height="6"
+               VerticalAlignment="Center"
+               IsVisible="False" />
+      <TextBlock x:Name="MessageText"
+                 FontFamily="{StaticResource AppFontFamily}"
+                 FontSize="12"
+                 FontWeight="Normal"
+                 Foreground="{StaticResource TextPrimaryBrush}"
+                 VerticalAlignment="Center" />
+    </StackPanel>
+  </Border>
+</UserControl>

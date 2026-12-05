@@ -1,0 +1,101 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- STool v2 Frozen Design System Tokens (DESIGN.md Single Source of Truth) -->
+
+  <!-- Colors -->
+  <Color x:Key="BgCanvasColor">#F4F4F6</Color>
+  <Color x:Key="BgSurfaceColor">#FFFFFF</Color>
+  <Color x:Key="BgSubtleColor">#F8F8FA</Color>
+  <Color x:Key="BgControlColor">#EFEFF3</Color>
+  <Color x:Key="BgControlHoverColor">#E6E6EC</Color>
+  <Color x:Key="BgControlCanvasColor">#E6E6ED</Color>
+  <Color x:Key="BgControlCanvasHoverColor">#DCDCE6</Color>
+
+  <Color x:Key="BorderColor">#E2E2E8</Color>
+  <Color x:Key="BorderStrongColor">#D0D0DA</Color>
+  <Color x:Key="DividerColor">#ECECF1</Color>
+
+  <Color x:Key="TextPrimaryColor">#18181D</Color>
+  <Color x:Key="TextSecondaryColor">#484852</Color>
+  <Color x:Key="TextMutedColor">#666672</Color>
+  <Color x:Key="TextHintColor">#70707C</Color>
+  <Color x:Key="TextFaintColor">#787886</Color>
+
+  <Color x:Key="AccentColor">#0066CC</Color>
+  <Color x:Key="AccentHoverColor">#0055AD</Color>
+  <Color x:Key="AccentSoftColor">#EDF5FD</Color>
+  <Color x:Key="AccentSoftBorderColor">#B8D8F8</Color>
+  <Color x:Key="AccentTextColor">#0055AD</Color>
+
+  <Color x:Key="SwitchOffColor">#D6D6DF</Color>
+  <Color x:Key="SwitchOnColor">#18181D</Color>
+
+  <Color x:Key="SuccessColor">#15803D</Color>
+  <Color x:Key="SuccessSoftColor">#ECFDF3</Color>
+  <Color x:Key="WarningColor">#B45309</Color>
+  <Color x:Key="WarningSoftColor">#FFFBEB</Color>
+  <Color x:Key="DangerColor">#C9372C</Color>
+  <Color x:Key="DangerSoftColor">#FEF2F2</Color>
+
+  <Color x:Key="CaptionHoverColor">#E8E8EE</Color>
+  <Color x:Key="ScrollRailColor">#3818181D</Color>
+  <Color x:Key="ScrollGrabColor">#7818181D</Color>
+  <Color x:Key="ScrollDragColor">#9418181D</Color>
+
+  <!-- SolidColorBrushes -->
+  <SolidColorBrush x:Key="BgCanvasBrush" Color="{StaticResource BgCanvasColor}" />
+  <SolidColorBrush x:Key="BgSurfaceBrush" Color="{StaticResource BgSurfaceColor}" />
+  <SolidColorBrush x:Key="BgSubtleBrush" Color="{StaticResource BgSubtleColor}" />
+  <SolidColorBrush x:Key="BgControlBrush" Color="{StaticResource BgControlColor}" />
+  <SolidColorBrush x:Key="BgControlHoverBrush" Color="{StaticResource BgControlHoverColor}" />
+  <SolidColorBrush x:Key="BgControlCanvasBrush" Color="{StaticResource BgControlCanvasColor}" />
+  <SolidColorBrush x:Key="BgControlCanvasHoverBrush" Color="{StaticResource BgControlCanvasHoverColor}" />
+
+  <SolidColorBrush x:Key="BorderBrushDefault" Color="{StaticResource BorderColor}" />
+  <SolidColorBrush x:Key="BorderBrushStrong" Color="{StaticResource BorderStrongColor}" />
+  <SolidColorBrush x:Key="DividerBrush" Color="{StaticResource DividerColor}" />
+
+  <SolidColorBrush x:Key="TextPrimaryBrush" Color="{StaticResource TextPrimaryColor}" />
+  <SolidColorBrush x:Key="TextSecondaryBrush" Color="{StaticResource TextSecondaryColor}" />
+  <SolidColorBrush x:Key="TextMutedBrush" Color="{StaticResource TextMutedColor}" />
+  <SolidColorBrush x:Key="TextHintBrush" Color="{StaticResource TextHintColor}" />
+  <SolidColorBrush x:Key="TextFaintBrush" Color="{StaticResource TextFaintColor}" />
+
+  <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}" />
+  <SolidColorBrush x:Key="AccentHoverBrush" Color="{StaticResource AccentHoverColor}" />
+  <SolidColorBrush x:Key="AccentSoftBrush" Color="{StaticResource AccentSoftColor}" />
+  <SolidColorBrush x:Key="AccentSoftBorderBrush" Color="{StaticResource AccentSoftBorderColor}" />
+  <SolidColorBrush x:Key="AccentTextBrush" Color="{StaticResource AccentTextColor}" />
+
+  <SolidColorBrush x:Key="SwitchOffBrush" Color="{StaticResource SwitchOffColor}" />
+  <SolidColorBrush x:Key="SwitchOnBrush" Color="{StaticResource SwitchOnColor}" />
+
+  <SolidColorBrush x:Key="SuccessBrush" Color="{StaticResource SuccessColor}" />
+  <SolidColorBrush x:Key="SuccessSoftBrush" Color="{StaticResource SuccessSoftColor}" />
+  <SolidColorBrush x:Key="WarningBrush" Color="{StaticResource WarningColor}" />
+  <SolidColorBrush x:Key="WarningSoftBrush" Color="{StaticResource WarningSoftColor}" />
+  <SolidColorBrush x:Key="DangerBrush" Color="{StaticResource DangerColor}" />
+  <SolidColorBrush x:Key="DangerSoftBrush" Color="{StaticResource DangerSoftColor}" />
+
+  <SolidColorBrush x:Key="CaptionHoverBrush" Color="{StaticResource CaptionHoverColor}" />
+  <SolidColorBrush x:Key="ScrollRailBrush" Color="{StaticResource ScrollRailColor}" />
+  <SolidColorBrush x:Key="ScrollGrabBrush" Color="{StaticResource ScrollGrabColor}" />
+  <SolidColorBrush x:Key="ScrollDragBrush" Color="{StaticResource ScrollDragColor}" />
+
+  <!-- Typography (Windows Iron Rule: Segoe UI + Microsoft YaHei UI, 400 / 700 only) -->
+  <FontFamily x:Key="AppFontFamily">Segoe UI, Microsoft YaHei UI</FontFamily>
+
+  <!-- Geometry -->
+  <CornerRadius x:Key="RadiusControl">6</CornerRadius>
+  <CornerRadius x:Key="RadiusOverlay">10</CornerRadius>
+  <CornerRadius x:Key="RadiusSurface">12</CornerRadius>
+  <Thickness x:Key="BorderThin">1</Thickness>
+  <x:Double x:Key="ControlHeightStandard">32</x:Double>
+  <x:Double x:Key="ControlHeightCompact">28</x:Double>
+  <x:Double x:Key="CaptionButtonWidth">40</x:Double>
+  <x:Double x:Key="CaptionButtonHeight">32</x:Double>
+
+  <!-- Override FluentTheme selection highlight to Apple System Blue -->
+  <SolidColorBrush x:Key="TextControlSelectionHighlightColor" Color="#380066CC" />
+  <SolidColorBrush x:Key="SystemAccentColor" Color="#0066CC" />
+</ResourceDictionary>

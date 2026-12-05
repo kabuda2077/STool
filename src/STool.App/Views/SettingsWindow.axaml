@@ -1,0 +1,545 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:STool.App.DesignSystem.Controls"
+        xmlns:vm="clr-namespace:STool.App.ViewModels"
+        x:Class="STool.App.Views.SettingsWindow"
+        x:DataType="vm:SettingsViewModel"
+        Title="STool 设置"
+        Width="660"
+        Height="560"
+        MinWidth="600"
+        MinHeight="480"
+        WindowStartupLocation="CenterScreen"
+        CanResize="True">
+
+  <Border BorderBrush="{StaticResource BorderBrushDefault}"
+          BorderThickness="1"
+          Background="{StaticResource BgCanvasBrush}">
+    <Grid RowDefinitions="Auto,*">
+
+      <!-- Top Bar (50px height, STool. left, 4-tab transparent sliding nav center, Option A 40x32 caption buttons right, NO pin button) -->
+      <controls:AppWindowChrome x:Name="WindowChrome"
+                                Grid.Row="0"
+                                BarHeight="50"
+                                LeftPadding="16,0,0,0"
+                                ShowPinButton="False"
+                                ShowMaximizeButton="True">
+        <controls:AppWindowChrome.CenterContent>
+          <controls:SlidingSegmentedControl x:Name="NavTabs"
+                                            Items="{Binding TabTitles}"
+                                            SelectedIndex="{Binding SelectedTabIndex, Mode=TwoWay}"
+                                            Variant="TransparentNav" />
+        </controls:AppWindowChrome.CenterContent>
+      </controls:AppWindowChrome>
+
+      <!-- Main Scrollable Content (14px outer padding) -->
+      <Grid Grid.Row="1">
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                      VerticalScrollBarVisibility="Auto">
+          <Grid Margin="14,6,14,18">
+
+            <!-- TAB 0: 通用 -->
+            <StackPanel x:Name="TabGeneral" Spacing="16" IsVisible="True">
+
+              <StackPanel>
+                <TextBlock Classes="section-title" Text="启动与托盘" />
+                <Border Classes="card">
+                  <StackPanel>
+                    <Grid ColumnDefinitions="*,Auto" Margin="14,11">
+                      <TextBlock Grid.Column="0" Text="开机自动启动" VerticalAlignment="Center" />
+                      <ToggleSwitch Grid.Column="1" Classes="stool-switch" IsChecked="{Binding AutoStart, Mode=TwoWay}" />
+                    </Grid>
+                    <Border Classes="row-divider" Margin="14,0" />
+                    <Grid ColumnDefinitions="*,Auto" Margin="14,11">
+                      <TextBlock Grid.Column="0" Text="隐藏托盘图标" VerticalAlignment="Center" />
+                      <ToggleSwitch Grid.Column="1" Classes="stool-switch" IsChecked="{Binding HideTrayIcon, Mode=TwoWay}" />
+                    </Grid>
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+
+              <StackPanel>
+                <Grid ColumnDefinitions="*,Auto" Margin="4,0,0,6">
+                  <TextBlock Grid.Column="0"
+                             Text="全局快捷键"
+                             FontSize="12"
+                             FontWeight="Bold"
+                             Foreground="{StaticResource TextMutedBrush}"
+                             VerticalAlignment="Center" />
+                  <Button Grid.Column="1"
+                          Classes="ghost compact"
+                          Height="24"
+                          Padding="8,0"
+                          Content="恢复默认"
+                          Command="{Binding ResetHotkeysCommand}" />
+                </Grid>
+                <Border Classes="card">
+                  <StackPanel>
+                    <Grid ColumnDefinitions="*,Auto" Margin="14,9">
+                      <TextBlock Grid.Column="0" Text="截图" VerticalAlignment="Center" />
+                      <controls:HotkeyCapsule x:Name="HkScreenshot"
+                                              Grid.Column="1"
+                                              BindingValue="{Binding HotkeyScreenshot}"
+                                              HasConflict="{Binding HotkeyScreenshotConflict}" />
+                    </Grid>
+                    <Border Classes="row-divider" Margin="14,0" />
+                    <Grid ColumnDefinitions="*,Auto" Margin="14,9">
+                      <TextBlock Grid.Column="0" Text="翻译" VerticalAlignment="Center" />
+                      <controls:HotkeyCapsule x:Name="HkTranslate"
+                                              Grid.Column="1"
+                                              BindingValue="{Binding HotkeyTranslate}"
+                                              HasConflict="{Binding HotkeyTranslateConflict}" />
+                    </Grid>
+                    <Border Classes="row-divider" Margin="14,0" />
+                    <Grid ColumnDefinitions="*,Auto" Margin="14,9">
+                      <TextBlock Grid.Column="0" Text="剪贴板" VerticalAlignment="Center" />
+                      <controls:HotkeyCapsule x:Name="HkClipboard"
+                                              Grid.Column="1"
+                                              BindingValue="{Binding HotkeyClipboard}"
+                                              HasConflict="{Binding HotkeyClipboardConflict}" />
+                    </Grid>
+                    <Border Classes="row-divider" Margin="14,0" />
+                    <Grid ColumnDefinitions="*,Auto" Margin="14,9">
+                      <TextBlock Grid.Column="0" Text="局域网传输" VerticalAlignment="Center" />
+                      <controls:HotkeyCapsule x:Name="HkLanTransfer"
+                                              Grid.Column="1"
+                                              BindingValue="{Binding HotkeyLanTransfer}"
+                                              HasConflict="{Binding HotkeyLanTransferConflict}" />
+                    </Grid>
+                    <Border Classes="row-divider" Margin="14,0" />
+                    <Grid ColumnDefinitions="*,Auto" Margin="14,9">
+                      <TextBlock Grid.Column="0" Text="设置" VerticalAlignment="Center" />
+                      <controls:HotkeyCapsule x:Name="HkSettings"
+                                              Grid.Column="1"
+                                              BindingValue="{Binding HotkeySettings}"
+                                              HasConflict="{Binding HotkeySettingsConflict}" />
+                    </Grid>
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+
+              <StackPanel>
+                <TextBlock Classes="section-title" Text="诊断" />
+                <Border Classes="card">
+                  <Grid ColumnDefinitions="*,Auto" Margin="14,11">
+                    <TextBlock Grid.Column="0" Text="记录诊断日志" VerticalAlignment="Center" />
+                    <ToggleSwitch Grid.Column="1" Classes="stool-switch" IsChecked="{Binding EnableDiagnosticLog, Mode=TwoWay}" />
+                  </Grid>
+                </Border>
+              </StackPanel>
+            </StackPanel>
+
+            <!-- TAB 1: 剪贴板 -->
+            <StackPanel x:Name="TabClipboard" Spacing="16" IsVisible="False">
+
+              <StackPanel>
+                <TextBlock Classes="section-title" Text="记录" />
+                <Border Classes="card">
+                  <StackPanel>
+                    <Grid ColumnDefinitions="*,Auto" Margin="14,11">
+                      <TextBlock Grid.Column="0" Text="记录剪贴板历史" VerticalAlignment="Center" />
+                      <ToggleSwitch Grid.Column="1" Classes="stool-switch" IsChecked="{Binding ClipboardEnabled, Mode=TwoWay}" />
+                    </Grid>
+                    <Border Classes="row-divider" Margin="14,0" />
+                    <Grid ColumnDefinitions="*,140" Margin="14,9">
+                      <TextBlock Grid.Column="0" Text="历史记录上限" VerticalAlignment="Center" />
+                      <controls:PopoverSelect Grid.Column="1"
+                                              ControlHeight="28"
+                                              Options="{Binding MaxHistoryOptions}"
+                                              SelectedValue="{Binding SelectedMaxHistory, Mode=TwoWay}" />
+                    </Grid>
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+
+              <StackPanel>
+                <TextBlock Classes="section-title" Text="排除应用" />
+                <Border Classes="card" Padding="14,12">
+                  <StackPanel Spacing="10">
+                    <TextBlock Text="暂无排除应用，密码管理器等敏感进程可添加至此"
+                               FontSize="12"
+                               Foreground="{StaticResource TextHintBrush}"
+                               IsVisible="{Binding HasNoExcludedApps}" />
+                    <ItemsControl ItemsSource="{Binding ExcludedApps}"
+                                  IsVisible="{Binding !HasNoExcludedApps}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                          <WrapPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                          <Border Classes="tag-pill" Margin="0,0,6,6">
+                            <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                              <TextBlock Text="{Binding}" FontSize="12" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                              <Button Classes="icon-btn"
+                                      Width="20"
+                                      Height="20"
+                                      Click="OnRemoveExcludedAppClick"
+                                      Tag="{Binding}">
+                                <controls:LucideIcon Data="{StaticResource IconXSmall}" IconSize="11" StrokeWidth="1.7" />
+                              </Button>
+                            </StackPanel>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                      <TextBox x:Name="NewExcludedAppBox"
+                               Grid.Column="0"
+                               Height="28"
+                               MinHeight="28"
+                               FontSize="12"
+                               Watermark="输入进程名，如 Enpass.exe"
+                               Text="{Binding NewExcludedAppInput, Mode=TwoWay}" />
+                      <Button Grid.Column="1"
+                              Classes="subtle compact"
+                              Content="添加"
+                              Command="{Binding AddExcludedAppCommand}" />
+                    </Grid>
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+            </StackPanel>
+
+            <!-- TAB 2: 识别与翻译 -->
+            <StackPanel x:Name="TabRecognition" Spacing="16" IsVisible="False">
+
+              <StackPanel>
+                <TextBlock Classes="section-title" Text="文字识别" />
+                <Border Classes="card">
+                  <StackPanel>
+                    <Grid ColumnDefinitions="*,Auto" Margin="14,9">
+                      <TextBlock Grid.Column="0" Text="识别引擎" VerticalAlignment="Center" />
+                      <controls:SlidingSegmentedControl Grid.Column="1"
+                                                        Items="{Binding OcrEngineOptions}"
+                                                        SelectedIndex="{Binding OcrEngineIndex, Mode=TwoWay}"
+                                                        Variant="CardTrack" />
+                    </Grid>
+
+                    <StackPanel IsVisible="{Binding IsAiOcrSelected}">
+                      <Border Classes="row-divider" Margin="14,0" />
+                      <Grid ColumnDefinitions="*,Auto" Margin="14,9">
+                        <TextBlock Grid.Column="0" Text="视觉连接" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                          <controls:PopoverSelect Width="220"
+                                                  ControlHeight="28"
+                                                  Placeholder="未配置视觉连接"
+                                                  Options="{Binding VisionConnectionOptions}"
+                                                  SelectedValue="{Binding SelectedOcrConnectionId, Mode=TwoWay}" />
+                          <Button Classes="ghost compact"
+                                  Content="管理"
+                                  Command="{Binding NavigateToAiConnectionsCommand}" />
+                        </StackPanel>
+                      </Grid>
+                      <Border Classes="row-divider" Margin="14,0" />
+                      <Grid ColumnDefinitions="*,Auto" Margin="14,11">
+                        <TextBlock Grid.Column="0" Text="失败时回退本地" VerticalAlignment="Center" />
+                        <ToggleSwitch Grid.Column="1" Classes="stool-switch" IsChecked="{Binding FallbackToLocalOcr, Mode=TwoWay}" />
+                      </Grid>
+                    </StackPanel>
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+
+              <StackPanel>
+                <TextBlock Classes="section-title" Text="翻译" />
+                <Border Classes="card">
+                  <StackPanel>
+                    <Grid ColumnDefinitions="*,Auto" Margin="14,9">
+                      <TextBlock Grid.Column="0" Text="翻译引擎" VerticalAlignment="Center" />
+                      <controls:SlidingSegmentedControl Grid.Column="1"
+                                                        Items="{Binding TranslationEngineOptions}"
+                                                        SelectedIndex="{Binding TranslationEngineIndex, Mode=TwoWay}"
+                                                        Variant="CardTrack" />
+                    </Grid>
+
+                    <StackPanel IsVisible="{Binding IsAiTranslationSelected}">
+                      <Border Classes="row-divider" Margin="14,0" />
+                      <Grid ColumnDefinitions="*,Auto" Margin="14,9">
+                        <TextBlock Grid.Column="0" Text="翻译连接" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                          <controls:PopoverSelect Width="220"
+                                                  ControlHeight="28"
+                                                  Placeholder="未配置翻译连接"
+                                                  Options="{Binding TranslationConnectionOptions}"
+                                                  SelectedValue="{Binding SelectedTranslationConnectionId, Mode=TwoWay}" />
+                          <Button Classes="ghost compact"
+                                  Content="管理"
+                                  Command="{Binding NavigateToAiConnectionsCommand}" />
+                        </StackPanel>
+                      </Grid>
+                    </StackPanel>
+
+                    <Border Classes="row-divider" Margin="14,0" />
+                    <Grid ColumnDefinitions="*,140" Margin="14,9">
+                      <TextBlock Grid.Column="0" Text="默认语言" VerticalAlignment="Center" />
+                      <controls:PopoverSelect Grid.Column="1"
+                                              ControlHeight="28"
+                                              Options="{Binding DefaultLanguageOptions}"
+                                              SelectedValue="{Binding SelectedDefaultLanguage, Mode=TwoWay}" />
+                    </Grid>
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+            </StackPanel>
+
+            <!-- TAB 3: AI 连接 -->
+            <StackPanel x:Name="TabAiConnections" Spacing="10" IsVisible="False">
+              <Grid ColumnDefinitions="*,Auto" Margin="4,0,0,0">
+                <TextBlock Grid.Column="0"
+                           Text="已配置连接"
+                           FontSize="12"
+                           FontWeight="Bold"
+                           Foreground="{StaticResource TextMutedBrush}"
+                           VerticalAlignment="Center" />
+                <Button Grid.Column="1"
+                        Classes="ghost compact"
+                        Height="24"
+                        Padding="8,0"
+                        Content="添加连接"
+                        Command="{Binding AddAiConnectionCommand}" />
+              </Grid>
+
+              <Border Classes="card">
+                <StackPanel>
+                  <!-- Empty state -->
+                  <StackPanel IsVisible="{Binding HasNoAiConnections}"
+                              Margin="24,42"
+                              HorizontalAlignment="Center"
+                              Spacing="12">
+                    <TextBlock Text="还没有配置 AI 连接"
+                               FontSize="13"
+                               Foreground="{StaticResource TextHintBrush}"
+                               HorizontalAlignment="Center" />
+                    <Button Classes="subtle compact"
+                            Content="添加连接"
+                            HorizontalAlignment="Center"
+                            Command="{Binding AddAiConnectionCommand}" />
+                  </StackPanel>
+
+                  <!-- Connection Accordion List -->
+                  <ItemsControl ItemsSource="{Binding AiConnections}"
+                                IsVisible="{Binding !HasNoAiConnections}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:AiConnectionItemViewModel">
+                        <Border BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,0,0,1">
+                          <StackPanel>
+                            <!-- Summary Header -->
+                            <Button Background="Transparent"
+                                    BorderThickness="0"
+                                    Padding="14,11"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Stretch"
+                                    CornerRadius="0"
+                                    Command="{Binding ToggleExpandCommand}">
+                              <Grid ColumnDefinitions="*,Auto">
+                                <StackPanel Grid.Column="0" Spacing="2">
+                                  <TextBlock Text="{Binding DisplayName}"
+                                             FontSize="13"
+                                             Foreground="{StaticResource TextPrimaryBrush}" />
+                                  <TextBlock Text="{Binding SummarySubtitle}"
+                                             FontSize="11.5"
+                                             Foreground="{StaticResource TextMutedBrush}"
+                                             TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                  <Border Height="22"
+                                          Padding="8,0"
+                                          CornerRadius="11"
+                                          Background="{Binding BadgeBackground}">
+                                    <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                      <Ellipse Width="6"
+                                               Height="6"
+                                               Fill="{Binding BadgeDotBrush}"
+                                               IsVisible="{Binding ShowBadgeDot}" />
+                                      <TextBlock Text="{Binding BadgeText}"
+                                                 FontSize="11.5"
+                                                 Foreground="{Binding BadgeForeground}" />
+                                    </StackPanel>
+                                  </Border>
+                                  <controls:LucideIcon Data="{StaticResource IconChevronDown}"
+                                                       IconSize="14"
+                                                       StrokeWidth="1.65"
+                                                       Foreground="{StaticResource TextFaintBrush}" />
+                                </StackPanel>
+                              </Grid>
+                            </Button>
+
+                            <!-- Detail Form -->
+                            <Border IsVisible="{Binding IsExpanded}"
+                                    Background="{StaticResource BgSubtleBrush}"
+                                    BorderBrush="{StaticResource DividerBrush}"
+                                    BorderThickness="0,1,0,0"
+                                    Padding="14,12">
+                              <StackPanel Spacing="10">
+
+                                <!-- 平台预设 -->
+                                <Grid ColumnDefinitions="76,*">
+                                  <TextBlock Grid.Column="0" Text="平台预设" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                  <controls:PopoverSelect Grid.Column="1"
+                                                          ControlHeight="32"
+                                                          Options="{Binding PresetOptions}"
+                                                          SelectedValue="{Binding DraftPresetId, Mode=TwoWay}" />
+                                </Grid>
+
+                                <!-- 自定义名称 (only shown for Custom preset) -->
+                                <Grid ColumnDefinitions="76,*" IsVisible="{Binding IsCustomPreset}">
+                                  <TextBlock Grid.Column="0" Text="连接名称" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                  <TextBox Grid.Column="1"
+                                           Height="32"
+                                           Watermark="例如：公司自建代理"
+                                           Text="{Binding DraftName, Mode=TwoWay}" />
+                                </Grid>
+
+                                <!-- 接口地址 -->
+                                <Grid ColumnDefinitions="76,*">
+                                  <TextBlock Grid.Column="0" Text="接口地址" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Top" Margin="0,7,0,0" />
+                                  <StackPanel Grid.Column="1" Spacing="4">
+                                    <TextBox Height="32"
+                                             Watermark="https://api.example.com/v1"
+                                             Text="{Binding DraftBaseUrl, Mode=TwoWay}" />
+                                    <TextBlock Text="{Binding UrlError}"
+                                               FontSize="11.5"
+                                               Foreground="{StaticResource DangerBrush}"
+                                               IsVisible="{Binding UrlError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                  </StackPanel>
+                                </Grid>
+
+                                <!-- API Key -->
+                                <Grid ColumnDefinitions="76,*">
+                                  <TextBlock Grid.Column="0" Text="API Key" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Top" Margin="0,7,0,0" />
+                                  <StackPanel Grid.Column="1" Spacing="4">
+                                    <Grid>
+                                      <TextBox Height="32"
+                                               Padding="10,0,34,0"
+                                               PasswordChar="{Binding PasswordChar}"
+                                               Watermark="粘贴 API Key（本地加密存储）"
+                                               Text="{Binding DraftApiKey, Mode=TwoWay}" />
+                                      <Button Classes="icon-btn"
+                                              Width="28"
+                                              Height="28"
+                                              HorizontalAlignment="Right"
+                                              VerticalAlignment="Center"
+                                              Margin="0,0,2,0"
+                                              ToolTip.Tip="显示或隐藏 API Key"
+                                              Command="{Binding ToggleKeyVisibilityCommand}">
+                                        <controls:LucideIcon Data="{StaticResource IconEye}"
+                                                             IconSize="14"
+                                                             StrokeWidth="1.65"
+                                                             Foreground="{StaticResource TextMutedBrush}" />
+                                      </Button>
+                                    </Grid>
+                                    <TextBlock Text="{Binding KeyError}"
+                                               FontSize="11.5"
+                                               Foreground="{StaticResource DangerBrush}"
+                                               IsVisible="{Binding KeyError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                  </StackPanel>
+                                </Grid>
+
+                                <!-- 翻译模型 -->
+                                <Grid ColumnDefinitions="76,*">
+                                  <TextBlock Grid.Column="0" Text="翻译模型" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                  <controls:EditableModelComboBox Grid.Column="1"
+                                                                  Text="{Binding DraftTranslationModel, Mode=TwoWay}"
+                                                                  Watermark="输入或下拉选择翻译模型"
+                                                                  Suggestions="{Binding TranslationModelSuggestions}" />
+                                </Grid>
+
+                                <!-- 视觉模型 -->
+                                <Grid ColumnDefinitions="76,*">
+                                  <TextBlock Grid.Column="0" Text="视觉模型" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                  <controls:EditableModelComboBox Grid.Column="1"
+                                                                  Text="{Binding DraftVisionModel, Mode=TwoWay}"
+                                                                  Watermark="{Binding VisionPlaceholder}"
+                                                                  Suggestions="{Binding VisionModelSuggestions}" />
+                                </Grid>
+
+                                <!-- Actions Bar -->
+                                <Grid ColumnDefinitions="76,*">
+                                  <Grid Grid.Column="1" ColumnDefinitions="*,Auto" Margin="0,2,0,0">
+                                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                      <Button Classes="subtle compact"
+                                              Content="获取模型"
+                                              IsEnabled="{Binding !IsBusy}"
+                                              Command="{Binding FetchModelsCommand}" />
+                                      <Button Classes="subtle compact"
+                                              Content="测试连接"
+                                              IsEnabled="{Binding !IsBusy}"
+                                              Command="{Binding TestConnectionCommand}" />
+                                      <controls:InlineConfirmButton Classes="danger-confirm"
+                                                                    DefaultText="删除"
+                                                                    ConfirmText="确认删除？"
+                                                                    IsVisible="{Binding CanDelete}"
+                                                                    ConfirmedCommand="{Binding DeleteConnectionCommand}" />
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="1"
+                                                Orientation="Horizontal"
+                                                Spacing="6"
+                                                IsVisible="{Binding IsDirty}">
+                                      <Button Classes="ghost compact"
+                                              Content="取消"
+                                              Command="{Binding CancelDraftCommand}" />
+                                      <Button Classes="primary compact"
+                                              Content="保存"
+                                              Command="{Binding SaveDraftCommand}" />
+                                    </StackPanel>
+                                  </Grid>
+                                </Grid>
+
+                                <!-- Inline Test / Fetch Status -->
+                                <Grid ColumnDefinitions="76,*"
+                                      IsVisible="{Binding InlineStatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                  <TextBlock Grid.Column="1"
+                                             Text="{Binding InlineStatusText}"
+                                             FontSize="12"
+                                             Foreground="{Binding InlineStatusBrush}"
+                                             TextWrapping="Wrap" />
+                                </Grid>
+
+                                <!-- Inline Unsaved Guard Banner -->
+                                <Border IsVisible="{Binding ShowUnsavedGuard}"
+                                        Background="{StaticResource WarningSoftBrush}"
+                                        BorderBrush="#F3D69A"
+                                        BorderThickness="1"
+                                        CornerRadius="6"
+                                        Padding="10,7"
+                                        Margin="76,2,0,0">
+                                  <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Grid.Column="0"
+                                               Text="当前连接有未保存修改"
+                                               FontSize="12"
+                                               Foreground="{StaticResource WarningBrush}"
+                                               VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                                      <Button Classes="ghost compact"
+                                              Content="放弃修改"
+                                              Command="{Binding DiscardAndContinueCommand}" />
+                                      <Button Classes="primary compact"
+                                              Content="保存并继续"
+                                              Command="{Binding SaveAndContinueCommand}" />
+                                    </StackPanel>
+                                  </Grid>
+                                </Border>
+                              </StackPanel>
+                            </Border>
+                          </StackPanel>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </Grid>
+        </ScrollViewer>
+
+        <!-- Unified Feedback Pill (bottom: 44px, pure text for normal/success, dot only for warning/danger) -->
+        <controls:FeedbackPill x:Name="Feedback" />
+      </Grid>
+    </Grid>
+  </Border>
+</Window>

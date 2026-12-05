@@ -1,0 +1,52 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:STool.App.DesignSystem.Controls"
+             x:Class="STool.App.DesignSystem.Controls.PopoverSelect"
+             x:Name="SelectRoot">
+  <Grid>
+    <Button x:Name="TriggerButton"
+            Classes="select-trigger"
+            Height="{Binding ControlHeight, ElementName=SelectRoot}"
+            HorizontalAlignment="Stretch"
+            HorizontalContentAlignment="Stretch"
+            Click="OnTriggerClick">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock x:Name="SelectedLabel"
+                   Grid.Column="0"
+                   TextTrimming="CharacterEllipsis"
+                   VerticalAlignment="Center"
+                   FontWeight="Normal"
+                   FontSize="12.5" />
+        <controls:LucideIcon Grid.Column="1"
+                             Data="{StaticResource IconChevronDown}"
+                             IconSize="13"
+                             StrokeWidth="1.65"
+                             Foreground="{StaticResource TextFaintBrush}"
+                             Margin="8,0,0,0"
+                             VerticalAlignment="Center" />
+      </Grid>
+    </Button>
+
+    <Popup x:Name="DropPopup"
+           PlacementTarget="{Binding ElementName=TriggerButton}"
+           Placement="BottomEdgeAlignedLeft"
+           VerticalOffset="4"
+           IsLightDismissEnabled="True"
+           WindowManagerAddShadowHint="False">
+      <Border MinWidth="{Binding Bounds.Width, ElementName=TriggerButton}"
+              MaxWidth="340"
+              MaxHeight="240"
+              Background="{StaticResource BgSurfaceBrush}"
+              BorderBrush="{StaticResource BorderBrushDefault}"
+              BorderThickness="1"
+              CornerRadius="10"
+              Padding="4"
+              BoxShadow="0 8 24 0 #1A18181D">
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                      VerticalScrollBarVisibility="Auto">
+          <StackPanel x:Name="OptionsPanel" Spacing="2" />
+        </ScrollViewer>
+      </Border>
+    </Popup>
+  </Grid>
+</UserControl>

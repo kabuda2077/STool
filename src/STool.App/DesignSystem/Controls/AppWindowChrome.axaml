@@ -1,0 +1,83 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:STool.App.DesignSystem.Controls"
+             x:Class="STool.App.DesignSystem.Controls.AppWindowChrome"
+             x:Name="ChromeRoot">
+  <Grid x:Name="TitleBarHost"
+        Background="Transparent"
+        Height="{Binding BarHeight, ElementName=ChromeRoot}">
+
+    <!-- Left: STool. brand wordmark + optional pure-display status badge -->
+    <StackPanel Orientation="Horizontal"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Center"
+                Margin="{Binding LeftPadding, ElementName=ChromeRoot}"
+                Spacing="10">
+      <StackPanel Orientation="Horizontal" VerticalAlignment="Center" IsHitTestVisible="False">
+        <TextBlock Text="STool"
+                   FontFamily="{StaticResource AppFontFamily}"
+                   FontSize="15"
+                   FontWeight="Bold"
+                   Foreground="{StaticResource TextPrimaryBrush}" />
+        <TextBlock Text="."
+                   FontFamily="{StaticResource AppFontFamily}"
+                   FontSize="15"
+                   FontWeight="Bold"
+                   Foreground="{StaticResource AccentBrush}" />
+      </StackPanel>
+      <ContentPresenter Content="{Binding StatusBadgeContent, ElementName=ChromeRoot}"
+                        VerticalAlignment="Center" />
+    </StackPanel>
+
+    <!-- Center: True window-centered slot (e.g., Settings 4-tab nav) -->
+    <ContentPresenter Content="{Binding CenterContent, ElementName=ChromeRoot}"
+                      HorizontalAlignment="Center"
+                      VerticalAlignment="Center" />
+
+    <!-- Right: Option A flush top-right 40x32 caption buttons -->
+    <StackPanel Orientation="Horizontal"
+                VerticalAlignment="Top"
+                HorizontalAlignment="Right"
+                Spacing="0">
+      <Button x:Name="PinButton"
+              Classes="caption-btn"
+              IsVisible="{Binding ShowPinButton, ElementName=ChromeRoot}"
+              Click="OnPinClick"
+              ToolTip.Tip="{Binding PinTooltip, ElementName=ChromeRoot}">
+        <controls:LucideIcon Data="{StaticResource IconPinHead}"
+                             SecondaryData="{StaticResource IconPinStem}"
+                             IconSize="13"
+                             StrokeWidth="1.7"
+                             IsFilled="{Binding IsPinned, ElementName=ChromeRoot}"
+                             RotationAngle="{Binding PinRotation, ElementName=ChromeRoot}"
+                             Foreground="{Binding PinForeground, ElementName=ChromeRoot}" />
+      </Button>
+      <Button x:Name="MinButton"
+              Classes="caption-btn"
+              Click="OnMinimizeClick"
+              ToolTip.Tip="最小化">
+        <controls:LucideIcon Data="{StaticResource IconMinimize}"
+                             IconSize="13"
+                             StrokeWidth="1.7" />
+      </Button>
+      <Button x:Name="MaxButton"
+              Classes="caption-btn"
+              IsVisible="{Binding ShowMaximizeButton, ElementName=ChromeRoot}"
+              Click="OnMaximizeClick"
+              ToolTip.Tip="最大化 / 还原">
+        <controls:LucideIcon x:Name="MaxIcon"
+                             Data="{StaticResource IconMaximize}"
+                             IconSize="13"
+                             StrokeWidth="1.7" />
+      </Button>
+      <Button x:Name="CloseButton"
+              Classes="caption-btn caption-close"
+              Click="OnCloseClick"
+              ToolTip.Tip="关闭">
+        <controls:LucideIcon Data="{StaticResource IconClose}"
+                             IconSize="13"
+                             StrokeWidth="1.7" />
+      </Button>
+    </StackPanel>
+  </Grid>
+</UserControl>

@@ -1,0 +1,35 @@
+# .NET / Build outputs
+bin/
+obj/
+artifacts/
+out/
+publish/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.vs/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/
+
+# Runtime portable data
+Data/
+*.db
+*.db-shm
+*.db-wal
+*.log
+*.tmp
+*.bak
+
+# Local agent / tool sidecars
+.impeccable/
+.claude/
+.local/
+.agents/
+
+# OS
+Thumbs.db
+Desktop.ini
+.DS_Store

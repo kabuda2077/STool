@@ -1,0 +1,188 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:STool.App.DesignSystem.Controls"
+        xmlns:vm="clr-namespace:STool.App.ViewModels"
+        x:Class="STool.App.Views.TranslationWindow"
+        x:DataType="vm:TranslationViewModel"
+        Title="STool 翻译"
+        Width="660"
+        Height="560"
+        MinWidth="520"
+        MinHeight="420"
+        WindowStartupLocation="CenterScreen"
+        CanResize="True">
+
+  <Border BorderBrush="{StaticResource BorderBrushDefault}"
+          BorderThickness="1"
+          Background="{StaticResource BgCanvasBrush}">
+    <Grid RowDefinitions="Auto,Auto,*">
+
+      <!-- Top Bar (44px, STool. left, Pin | — | □ | × flush top-right) -->
+      <controls:AppWindowChrome x:Name="WindowChrome"
+                                Grid.Row="0"
+                                BarHeight="44"
+                                LeftPadding="12,0,0,0"
+                                ShowPinButton="True"
+                                ShowMaximizeButton="True" />
+
+      <!-- Canvas Toolbar Row -->
+      <Grid Grid.Row="1"
+            ColumnDefinitions="Auto,*,Auto"
+            Margin="8,0,8,8">
+        <controls:SlidingSegmentedControl Grid.Column="0"
+                                          Items="{Binding EngineOptions}"
+                                          SelectedIndex="{Binding SelectedEngineIndex, Mode=TwoWay}"
+                                          Variant="CanvasTrack" />
+
+        <controls:PopoverSelect Grid.Column="2"
+                                Width="116"
+                                ControlHeight="28"
+                                IsCanvasSurface="True"
+                                Options="{Binding LanguageOptions}"
+                                SelectedValue="{Binding SelectedLanguageMode, Mode=TwoWay}" />
+      </Grid>
+
+      <!-- Dual-Pane Main White Card (8px outer margin) -->
+      <Grid Grid.Row="2" Margin="8,0,8,8">
+        <Border Classes="card" ClipToBounds="True">
+          <Grid RowDefinitions="*,1,*">
+
+            <!-- TOP PANE: Source (#FFFFFF) -->
+            <Grid Grid.Row="0" RowDefinitions="*,44" Background="{StaticResource BgSurfaceBrush}">
+              <TextBox x:Name="SourceInputBox"
+                       Grid.Row="0"
+                       Classes="flat-editor"
+                       Text="{Binding SourceText, Mode=TwoWay}"
+                       Watermark="输入或粘贴文本，Enter 翻译，Shift + Enter 换行"
+                       AcceptsReturn="True"
+                       TextWrapping="Wrap"
+                       BorderThickness="0"
+                       Background="Transparent"
+                       Padding="14,12,14,8"
+                       FontSize="13.5"
+                       VerticalContentAlignment="Top"
+                       ScrollViewer.VerticalScrollBarVisibility="Auto"
+                       ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
+
+              <!-- Source Bottom Action Bar -->
+              <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="14,0">
+                <StackPanel Grid.Column="0"
+                            Orientation="Horizontal"
+                            Spacing="6"
+                            VerticalAlignment="Center"
+                            IsVisible="{Binding IsStale}">
+                  <Ellipse Width="6" Height="6" Fill="{StaticResource WarningBrush}" VerticalAlignment="Center" />
+                  <TextBlock Text="原文已修改"
+                             FontSize="12"
+                             Foreground="{StaticResource WarningBrush}"
+                             VerticalAlignment="Center" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                  <Button Classes="ghost compact"
+                          Content="清空"
+                          IsVisible="{Binding CanClear}"
+                          Command="{Binding ClearAllCommand}" />
+                  <Button Classes="primary compact"
+                          MinWidth="64"
+                          Content="{Binding PrimaryActionText}"
+                          Command="{Binding TranslateOrStopCommand}" />
+                </StackPanel>
+              </Grid>
+            </Grid>
+
+            <!-- 1px Divider -->
+            <Border Grid.Row="1" Background="{StaticResource DividerBrush}" />
+
+            <!-- BOTTOM PANE: Target (#F8F8FA) -->
+            <Grid Grid.Row="2" RowDefinitions="*,44" Background="{StaticResource BgSubtleBrush}">
+
+              <!-- 1. Empty State -->
+              <TextBlock Grid.Row="0"
+                         Grid.RowSpan="2"
+                         Text="译文将显示在这里"
+                         FontSize="12.5"
+                         Foreground="{StaticResource TextHintBrush}"
+                         HorizontalAlignment="Center"
+                         VerticalAlignment="Center"
+                         IsVisible="{Binding ShowEmptyTarget}" />
+
+              <!-- 2. Bing Loading Skeleton -->
+              <StackPanel Grid.Row="0"
+                          Grid.RowSpan="2"
+                          Margin="14,16"
+                          Spacing="10"
+                          IsVisible="{Binding IsBingLoading}">
+                <Border Height="12" Width="380" HorizontalAlignment="Left" CornerRadius="6" Background="{StaticResource BgControlHoverBrush}" />
+                <Border Height="12" Width="310" HorizontalAlignment="Left" CornerRadius="6" Background="{StaticResource BgControlHoverBrush}" />
+                <Border Height="12" Width="210" HorizontalAlignment="Left" CornerRadius="6" Background="{StaticResource BgControlHoverBrush}" />
+              </StackPanel>
+
+              <!-- 3. Error State (Unified StatePanel) -->
+              <controls:StatePanel Grid.Row="0"
+                                   Grid.RowSpan="2"
+                                   Title="{Binding ErrorTitle}"
+                                   Description="{Binding ErrorMessage}"
+                                   IsVisible="{Binding HasError}">
+                <controls:StatePanel.ActionsContent>
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Classes="secondary compact"
+                            Content="检查连接"
+                            IsVisible="{Binding ShowCheckConnectionButton}"
+                            Command="{Binding CheckConnectionCommand}" />
+                    <Button Classes="primary compact"
+                            Content="重试"
+                            Command="{Binding RetryCommand}" />
+                  </StackPanel>
+                </controls:StatePanel.ActionsContent>
+              </controls:StatePanel>
+
+              <!-- 4. Result / Streaming Text -->
+              <TextBox Grid.Row="0"
+                       Classes="flat-editor"
+                       Text="{Binding TargetText, Mode=OneWay}"
+                       Opacity="{Binding TargetOpacity}"
+                       IsReadOnly="True"
+                       TextWrapping="Wrap"
+                       BorderThickness="0"
+                       Background="Transparent"
+                       Padding="14,12,14,8"
+                       FontSize="13.5"
+                       VerticalContentAlignment="Top"
+                       IsVisible="{Binding ShowTargetEditor}"
+                       ScrollViewer.VerticalScrollBarVisibility="Auto"
+                       ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
+
+              <!-- Target Bottom Action Bar -->
+              <Grid Grid.Row="1"
+                    ColumnDefinitions="*,Auto"
+                    Margin="14,0"
+                    IsVisible="{Binding ShowTargetFooter}">
+                <TextBlock Grid.Column="0"
+                           Text="正在生成…"
+                           FontSize="11.5"
+                           Foreground="{StaticResource TextHintBrush}"
+                           VerticalAlignment="Center"
+                           IsVisible="{Binding IsAiStreaming}" />
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                  <Button Classes="secondary compact"
+                          Content="复制"
+                          IsEnabled="{Binding CanCopyResult}"
+                          Command="{Binding CopyResultCommand}" />
+                  <Button Classes="primary compact"
+                          Content="复制并关闭"
+                          IsEnabled="{Binding CanCopyResult}"
+                          Command="{Binding CopyAndCloseCommand}" />
+                </StackPanel>
+              </Grid>
+            </Grid>
+          </Grid>
+        </Border>
+
+        <!-- In-window Feedback Pill (bottom: 44px) -->
+        <controls:FeedbackPill x:Name="Feedback" />
+      </Grid>
+    </Grid>
+  </Border>
+</Window>

@@ -1,0 +1,64 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="STool.App.Views.ImageQuickLookWindow"
+        Title="图片预览"
+        SystemDecorations="None"
+        TransparencyLevelHint="Transparent"
+        Background="Transparent"
+        Topmost="True"
+        ShowInTaskbar="False"
+        CanResize="False"
+        SizeToContent="WidthAndHeight"
+        WindowStartupLocation="CenterScreen">
+
+  <!-- Independent borderless floating Quick-Look (DESIGN.md §5.3: no dark backdrop, no thick white frame) -->
+  <Grid Margin="18">
+    <Border CornerRadius="12"
+            Background="{StaticResource BgSurfaceBrush}"
+            BorderBrush="#3318181D"
+            BorderThickness="1"
+            ClipToBounds="True"
+            BoxShadow="0 16 48 0 #3818181D">
+      <Grid>
+        <Image x:Name="PreviewImage"
+               Stretch="Uniform"
+               MaxWidth="960"
+               MaxHeight="680" />
+
+        <!-- Bottom floating frosted HUD -->
+        <Border HorizontalAlignment="Center"
+                VerticalAlignment="Bottom"
+                Margin="0,0,0,14"
+                Height="36"
+                Padding="12,0,6,0"
+                CornerRadius="18"
+                Background="#E618181D"
+                BorderBrush="#33FFFFFF"
+                BorderThickness="1">
+          <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <TextBlock x:Name="MetaText"
+                       FontSize="12"
+                       Foreground="#E6FFFFFF"
+                       VerticalAlignment="Center" />
+            <Border Width="1" Height="14" Background="#33FFFFFF" VerticalAlignment="Center" />
+            <Button Classes="ghost compact"
+                    Height="26"
+                    Foreground="#FFFFFF"
+                    Content="复制"
+                    Click="OnCopyClick" />
+            <Button Classes="ghost compact"
+                    Height="26"
+                    Foreground="#FFFFFF"
+                    Content="另存为"
+                    Click="OnSaveAsClick" />
+            <Button Classes="ghost compact"
+                    Height="26"
+                    Foreground="#FFFFFF"
+                    Content="关闭"
+                    Click="OnCloseClick" />
+          </StackPanel>
+        </Border>
+      </Grid>
+    </Border>
+  </Grid>
+</Window>

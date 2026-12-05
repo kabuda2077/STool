@@ -10,10 +10,13 @@ using STool.App.Services;
 using STool.App.ViewModels;
 using STool.App.Views;
 using STool.Core.AI;
+using STool.Core.Clipboard;
 using STool.Core.Configuration;
 using STool.Core.Diagnostics;
 using STool.Core.Security;
+using STool.Core.Translation;
 using STool.Platform.Windows;
+using STool.Platform.Windows.Clipboard;
 
 namespace STool.App;
 
@@ -24,7 +27,12 @@ public partial class App : Application
     private TrayIcon? _trayIcon;
     private SettingsWindow? _settingsWindow;
     private SettingsViewModel? _settingsViewModel;
+    private TranslationWindow? _translationWindow;
+    private TranslationViewModel? _translationViewModel;
+    private ClipboardWindow? _clipboardWindow;
+    private ClipboardViewModel? _clipboardViewModel;
     private GlobalHotkeyService? _hotkeyService;
+    private WindowsClipboardService? _clipboardService;
     private SingleInstanceGuard? _singleInstanceGuard;
 
     internal static SingleInstanceGuard? StartupSingleInstanceGuard { get; set; }
@@ -57,6 +65,10 @@ public partial class App : Application
         collection.AddSingleton<PortableSecretProtector>();
         collection.AddSingleton<ConfigStore>();
         collection.AddSingleton<AiConnectionClient>();
+        collection.AddSingleton<BingTranslationClient>();
+        collection.AddSingleton<AiTranslationClient>();
+        collection.AddSingleton<TranslationService>();
+        collection.AddSingleton<ClipboardRepository>();
         collection.AddSingleton<GlobalHotkeyService>();
 
         _services = collection.BuildServiceProvider();
@@ -68,9 +80,39 @@ public partial class App : Application
 
         if (loadResult.Config.General.AutoStart)
         {
-            // Keep portable exe path synced if folder moved.
             AutoStartManager.Sync(enabled: true);
         }
+
+        var clipboardRepo = _services.GetRequiredService<ClipboardRepository>();
+        clipboardRepo.Initialize();
+
+        _clipboardService = new WindowsClipboardService(
+            logger,
+            isRecordingEnabled: () => configStore.Current.Clipboard.Enabled && !clipboardRepo.IsDisabledDueToCorruption,
+            isProcessExcluded: proc => configStore.Current.Clipboard.ExcludedApps
+                .Any(a => string.Equals(a, proc, StringComparison.OrdinalIgnoreCase)));
+        _clipboardService.ClipboardCaptured += payload =>
+        {
+            try
+            {
+                var record = clipboardRepo.AddOrBump(payload, configStore.Current.Clipboard.MaxHistoryItems);
+                if (record is not null)
+                {
+                    Dispatcher.UIThread.Post(() =>
+                    {
+                        if (_clipboardWindow is { IsVisible: true })
+                        {
+                            _clipboardViewModel?.RefreshList();
+                        }
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                logger.Error("Clipboard", "Failed saving captured clipboard item", ex);
+            }
+        };
+        _clipboardService.Start();
 
         _hotkeyService = _services.GetRequiredService<GlobalHotkeyService>();
         _hotkeyService.Start();
@@ -83,7 +125,7 @@ public partial class App : Application
         if (_singleInstanceGuard is not null)
         {
             _singleInstanceGuard.SecondaryInstanceActivated += () =>
-                Dispatcher.UIThread.Post(ShowSettingsWindow);
+                Dispatcher.UIThread.Post(() => ShowSettingsWindow());
         }
 
         SetupTrayIcon(desktop, !loadResult.Config.General.HideTrayIcon);
@@ -103,11 +145,38 @@ public partial class App : Application
             });
         _settingsViewModel.UpdateHotkeyConflictStates(hotkeyResults);
 
-        ShowSettingsWindow();
+        _translationViewModel = new TranslationViewModel(
+            configStore,
+            _services.GetRequiredService<TranslationService>(),
+            text => _clipboardService.WriteTextAsync(text),
+            () => ShowSettingsWindow(initialTabIndex: 3));
+
+        _clipboardViewModel = new ClipboardViewModel(
+            clipboardRepo,
+            _clipboardService,
+            configStore);
+
+        var startupArgs = desktop.Args ?? [];
+        if (startupArgs.Contains("--translate", StringComparer.OrdinalIgnoreCase))
+        {
+            ShowTranslationWindow();
+        }
+        else if (startupArgs.Contains("--clipboard", StringComparer.OrdinalIgnoreCase))
+        {
+            ShowClipboardWindow();
+        }
+        else
+        {
+            ShowSettingsWindow();
+        }
 
         if (!string.IsNullOrWhiteSpace(loadResult.WarningMessage))
         {
             _settingsWindow?.ShowFeedback(loadResult.WarningMessage, FeedbackTone.Warning);
+        }
+        else if (clipboardRepo.IsDisabledDueToCorruption && !string.IsNullOrWhiteSpace(clipboardRepo.CorruptionWarning))
+        {
+            _settingsWindow?.ShowFeedback(clipboardRepo.CorruptionWarning, FeedbackTone.Warning);
         }
         else if (hotkeyResults.Values.Any(r => !r.Success))
         {
@@ -152,51 +221,80 @@ public partial class App : Application
                 case HotkeyAction.Settings:
                     ShowSettingsWindow();
                     break;
-                case HotkeyAction.Screenshot:
                 case HotkeyAction.Translate:
+                    ShowTranslationWindow();
+                    break;
                 case HotkeyAction.Clipboard:
+                    ShowClipboardWindow();
+                    break;
+                case HotkeyAction.Screenshot:
                 case HotkeyAction.LanTransfer:
                     ShowSettingsWindow();
-                    var name = action switch
-                    {
-                        HotkeyAction.Screenshot => "截图",
-                        HotkeyAction.Translate => "翻译",
-                        HotkeyAction.Clipboard => "剪贴板",
-                        HotkeyAction.LanTransfer => "局域网传输",
-                        _ => action.ToString()
-                    };
+                    var name = action == HotkeyAction.Screenshot ? "截图" : "局域网传输";
                     _settingsWindow?.ShowFeedback($"{name}模块将在后续阶段接入", FeedbackTone.Normal);
                     break;
             }
         });
     }
 
-    private void ShowSettingsWindow()
+    private void ShowSettingsWindow(int? initialTabIndex = null)
     {
         if (_settingsViewModel is null) return;
 
-        if (_settingsWindow is null)
+        if (initialTabIndex.HasValue)
         {
-            _settingsWindow = new SettingsWindow(_settingsViewModel);
+            _settingsViewModel.SelectedTabIndex = initialTabIndex.Value;
         }
 
-        if (!_settingsWindow.IsVisible)
+        _settingsWindow ??= new SettingsWindow(_settingsViewModel);
+        ActivateToolWindow(_settingsWindow);
+    }
+
+    private void ShowTranslationWindow(string? initialSourceText = null)
+    {
+        if (_translationViewModel is null) return;
+
+        _translationWindow ??= new TranslationWindow(_translationViewModel);
+        ActivateToolWindow(_translationWindow);
+        _translationWindow.FocusInput();
+
+        if (!string.IsNullOrWhiteSpace(initialSourceText))
         {
-            _settingsWindow.Show();
+            _translationViewModel.LoadSourceAndTranslate(initialSourceText);
+        }
+    }
+
+    private void ShowClipboardWindow()
+    {
+        if (_clipboardViewModel is null) return;
+
+        _clipboardWindow ??= new ClipboardWindow(_clipboardViewModel);
+        ActivateToolWindow(_clipboardWindow);
+        _clipboardWindow.PrepareAndFocusSearch();
+    }
+
+    private static void ActivateToolWindow(Window window)
+    {
+        if (!window.IsVisible)
+        {
+            window.Show();
         }
 
-        if (_settingsWindow.WindowState == WindowState.Minimized)
+        if (window.WindowState == WindowState.Minimized)
         {
-            _settingsWindow.WindowState = WindowState.Normal;
+            window.WindowState = WindowState.Normal;
         }
 
-        _settingsWindow.Activate();
+        window.Activate();
     }
 
     private void OnDesktopExit(object? sender, ControlledApplicationLifetimeExitEventArgs e)
     {
+        _clipboardWindow?.ForceClose();
+        _translationWindow?.ForceClose();
         _settingsWindow?.ForceClose();
         _trayIcon?.Dispose();
+        _clipboardService?.Dispose();
         _hotkeyService?.Dispose();
         _services?.Dispose();
         _singleInstanceGuard?.Dispose();

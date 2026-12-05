@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Animation.Easings;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Data;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -33,10 +34,13 @@ public sealed class SlidingSegmentedControl : Border
     public static readonly StyledProperty<SegmentedVariant> VariantProperty =
         AvaloniaProperty.Register<SlidingSegmentedControl, SegmentedVariant>(nameof(Variant), SegmentedVariant.CardTrack);
 
+    public static readonly StyledProperty<bool> IsEqualWidthProperty =
+        AvaloniaProperty.Register<SlidingSegmentedControl, bool>(nameof(IsEqualWidth), false);
+
     private readonly Grid _hostGrid;
     private readonly Border _pill;
     private readonly TranslateTransform _pillTransform;
-    private readonly StackPanel _buttonsPanel;
+    private Panel _buttonsPanel;
     private readonly List<Button> _buttons = [];
 
     public Func<int, bool>? SelectionGuard { get; set; }
@@ -110,6 +114,12 @@ public sealed class SlidingSegmentedControl : Border
         set => SetValue(VariantProperty, value);
     }
 
+    public bool IsEqualWidth
+    {
+        get => GetValue(IsEqualWidthProperty);
+        set => SetValue(IsEqualWidthProperty, value);
+    }
+
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
@@ -131,7 +141,7 @@ public sealed class SlidingSegmentedControl : Border
             UpdatePillPosition();
             SelectedIndexChanged?.Invoke(SelectedIndex);
         }
-        else if (change.Property == VariantProperty)
+        else if (change.Property == VariantProperty || change.Property == IsEqualWidthProperty)
         {
             ApplyVariantVisuals();
             RebuildButtons();
@@ -152,26 +162,30 @@ public sealed class SlidingSegmentedControl : Border
                 Background = Brushes.Transparent;
                 Padding = new Thickness(0);
                 Height = 30;
-                _buttonsPanel.Spacing = 4;
+                if (_buttonsPanel is StackPanel spNav) spNav.Spacing = 4;
                 break;
             case SegmentedVariant.CanvasTrack:
                 Background = ResolveBrush("BgControlCanvasBrush", Color.Parse("#E6E6ED"));
                 Padding = new Thickness(2);
                 Height = 28;
-                _buttonsPanel.Spacing = 2;
+                if (_buttonsPanel is StackPanel spCan) spCan.Spacing = 2;
                 break;
             default:
                 Background = ResolveBrush("BgControlBrush", Color.Parse("#EFEFF3"));
                 Padding = new Thickness(2);
                 Height = 28;
-                _buttonsPanel.Spacing = 2;
+                if (_buttonsPanel is StackPanel spCard) spCard.Spacing = 2;
                 break;
         }
     }
 
     private void RebuildButtons()
     {
-        _buttonsPanel.Children.Clear();
+        _hostGrid.Children.Remove(_buttonsPanel);
+        _buttonsPanel = IsEqualWidth
+            ? new UniformGrid { Rows = 1, Columns = Math.Max(1, Items?.Count ?? 1) }
+            : new StackPanel { Orientation = Orientation.Horizontal, Spacing = Variant == SegmentedVariant.TransparentNav ? 4 : 2 };
+        _hostGrid.Children.Add(_buttonsPanel);
         _buttons.Clear();
 
         if (Items is null) return;
@@ -184,6 +198,7 @@ public sealed class SlidingSegmentedControl : Border
             {
                 Content = Items[i],
                 Classes = { isNav ? "seg-nav-item" : "seg-item" },
+                HorizontalAlignment = IsEqualWidth ? HorizontalAlignment.Stretch : HorizontalAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Stretch,
                 VerticalContentAlignment = VerticalAlignment.Center,
                 HorizontalContentAlignment = HorizontalAlignment.Center

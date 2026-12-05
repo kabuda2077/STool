@@ -194,6 +194,10 @@
     <Setter Property="Background" Value="{StaticResource BgControlBrush}" />
     <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
   </Style>
+  <Style Selector="Button.row-delete-btn:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource DangerSoftBrush}" />
+    <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
+  </Style>
 
   <!-- Hotkey Recorder Capsule -->
   <Style Selector="Button.hotkey-capsule">
@@ -327,6 +331,24 @@
   </Style>
   <Style Selector="TextBox /template/ TextBlock#PART_Watermark">
     <Setter Property="Foreground" Value="{StaticResource TextHintBrush}" />
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+
+  <!-- Borderless Pane Editor (Translation Source / Target) -->
+  <Style Selector="TextBox.flat-editor">
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="TextBox.flat-editor:pointerover /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="BoxShadow" Value="none" />
+  </Style>
+  <Style Selector="TextBox.flat-editor:focus /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="BoxShadow" Value="none" />
   </Style>
 
   <!-- Ink-black Minimalist ToggleSwitch (36x20, #18181D ON / #D6D6DF OFF, no text) -->

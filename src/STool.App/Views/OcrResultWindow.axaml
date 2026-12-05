@@ -1,0 +1,61 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:STool.App.DesignSystem.Controls"
+        x:Class="STool.App.Views.OcrResultWindow"
+        Title="STool 识别结果"
+        Width="420"
+        Height="240"
+        MinWidth="340"
+        MinHeight="200"
+        WindowStartupLocation="CenterScreen"
+        CanResize="True">
+
+  <Border BorderBrush="{StaticResource BorderBrushDefault}"
+          BorderThickness="1"
+          Background="{StaticResource BgCanvasBrush}">
+    <Grid RowDefinitions="Auto,*">
+
+      <controls:AppWindowChrome x:Name="WindowChrome"
+                                Grid.Row="0"
+                                BarHeight="44"
+                                LeftPadding="12,0,0,0"
+                                ShowPinButton="True"
+                                ShowMaximizeButton="False" />
+
+      <Grid Grid.Row="1" Margin="8,0,8,8">
+        <Border Classes="card" ClipToBounds="True">
+          <Grid RowDefinitions="*,1,44">
+            <TextBox x:Name="ResultTextBox"
+                     Grid.Row="0"
+                     Classes="flat-editor"
+                     AcceptsReturn="True"
+                     TextWrapping="Wrap"
+                     Padding="12,10"
+                     FontSize="13"
+                     VerticalContentAlignment="Top"
+                     ScrollViewer.VerticalScrollBarVisibility="Auto"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
+
+            <Border Grid.Row="1" Background="{StaticResource DividerBrush}" />
+
+            <Border Grid.Row="2" Background="{StaticResource BgSubtleBrush}" Padding="12,0">
+              <StackPanel Orientation="Horizontal"
+                          HorizontalAlignment="Right"
+                          VerticalAlignment="Center"
+                          Spacing="6">
+                <Button Classes="secondary compact"
+                        Content="送去翻译"
+                        Click="OnSendToTranslateClick" />
+                <Button Classes="primary compact"
+                        Content="复制"
+                        Click="OnCopyClick" />
+              </StackPanel>
+            </Border>
+          </Grid>
+        </Border>
+
+        <controls:FeedbackPill x:Name="Feedback" />
+      </Grid>
+    </Grid>
+  </Border>
+</Window>

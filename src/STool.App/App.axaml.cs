@@ -13,10 +13,14 @@ using STool.Core.AI;
 using STool.Core.Clipboard;
 using STool.Core.Configuration;
 using STool.Core.Diagnostics;
+using STool.Core.Ocr;
 using STool.Core.Security;
 using STool.Core.Translation;
+using STool.Overlay;
 using STool.Platform.Windows;
+using STool.Platform.Windows.Capture;
 using STool.Platform.Windows.Clipboard;
+using STool.Platform.Windows.Ocr;
 
 namespace STool.App;
 
@@ -33,6 +37,7 @@ public partial class App : Application
     private ClipboardViewModel? _clipboardViewModel;
     private GlobalHotkeyService? _hotkeyService;
     private WindowsClipboardService? _clipboardService;
+    private ScreenshotSessionCoordinator? _screenshotCoordinator;
     private SingleInstanceGuard? _singleInstanceGuard;
 
     internal static SingleInstanceGuard? StartupSingleInstanceGuard { get; set; }
@@ -68,6 +73,11 @@ public partial class App : Application
         collection.AddSingleton<BingTranslationClient>();
         collection.AddSingleton<AiTranslationClient>();
         collection.AddSingleton<TranslationService>();
+        collection.AddSingleton<ILocalOcrProvider, WindowsLocalOcrProvider>();
+        collection.AddSingleton<AiVisionOcrClient>();
+        collection.AddSingleton<OcrService>();
+        collection.AddSingleton<InPlaceTranslationPipeline>();
+        collection.AddSingleton<ScreenCaptureService>();
         collection.AddSingleton<ClipboardRepository>();
         collection.AddSingleton<GlobalHotkeyService>();
 
@@ -113,6 +123,25 @@ public partial class App : Application
             }
         };
         _clipboardService.Start();
+
+        var ocrService = _services.GetRequiredService<OcrService>();
+        var inPlacePipeline = _services.GetRequiredService<InPlaceTranslationPipeline>();
+        _screenshotCoordinator = new ScreenshotSessionCoordinator(
+            _services.GetRequiredService<ScreenCaptureService>(),
+            logger,
+            new ScreenshotSessionCallbacks(
+                CopyImagePngAsync: bytes => _clipboardService.WriteImagePngAsync(bytes),
+                CopyTextAsync: text => _clipboardService.WriteTextAsync(text),
+                OnOcrCompleted: result => Dispatcher.UIThread.Post(() => ShowOcrResultWindow(result.FullText)),
+                RunOcrAsync: (bgra, w, h, png, ct) => ocrService.RecognizeAsync(bgra, w, h, png, ct),
+                RunInPlaceTranslateAsync: (bgra, w, h, ct) => inPlacePipeline.TranslateInPlaceAsync(bgra, w, h, ct),
+                ShowSystemFeedback: (msg, isErr) => Dispatcher.UIThread.Post(() =>
+                {
+                    if (_settingsWindow is { IsVisible: true })
+                    {
+                        _settingsWindow.ShowFeedback(msg, isErr ? FeedbackTone.Danger : FeedbackTone.Normal);
+                    }
+                })));
 
         _hotkeyService = _services.GetRequiredService<GlobalHotkeyService>();
         _hotkeyService.Start();
@@ -218,8 +247,11 @@ public partial class App : Application
         {
             switch (action)
             {
-                case HotkeyAction.Settings:
-                    ShowSettingsWindow();
+                case HotkeyAction.Screenshot:
+                    if (_screenshotCoordinator is not null)
+                    {
+                        _ = _screenshotCoordinator.TriggerScreenshotAsync();
+                    }
                     break;
                 case HotkeyAction.Translate:
                     ShowTranslationWindow();
@@ -227,11 +259,12 @@ public partial class App : Application
                 case HotkeyAction.Clipboard:
                     ShowClipboardWindow();
                     break;
-                case HotkeyAction.Screenshot:
+                case HotkeyAction.Settings:
+                    ShowSettingsWindow();
+                    break;
                 case HotkeyAction.LanTransfer:
                     ShowSettingsWindow();
-                    var name = action == HotkeyAction.Screenshot ? "截图" : "局域网传输";
-                    _settingsWindow?.ShowFeedback($"{name}模块将在后续阶段接入", FeedbackTone.Normal);
+                    _settingsWindow?.ShowFeedback("局域网传输模块将在下一阶段接入", FeedbackTone.Normal);
                     break;
             }
         });
@@ -273,6 +306,18 @@ public partial class App : Application
         _clipboardWindow.PrepareAndFocusSearch();
     }
 
+    private void ShowOcrResultWindow(string recognizedText)
+    {
+        if (_clipboardService is null) return;
+
+        var win = new OcrResultWindow(
+            recognizedText,
+            text => _clipboardService.WriteTextAsync(text),
+            text => ShowTranslationWindow(text));
+        win.Show();
+        win.Activate();
+    }
+
     private static void ActivateToolWindow(Window window)
     {
         if (!window.IsVisible)
@@ -290,6 +335,7 @@ public partial class App : Application
 
     private void OnDesktopExit(object? sender, ControlledApplicationLifetimeExitEventArgs e)
     {
+        _screenshotCoordinator?.ForceCloseActive();
         _clipboardWindow?.ForceClose();
         _translationWindow?.ForceClose();
         _settingsWindow?.ForceClose();

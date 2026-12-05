@@ -5,6 +5,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using STool.App.ViewModels;
+using STool.Platform.Windows;
 
 namespace STool.App.Views;
 
@@ -41,6 +42,13 @@ public partial class ImageQuickLookWindow : Window
         }
 
         KeyDown += OnQuickLookKeyDown;
+        Opened += (_, _) =>
+        {
+            if (TryGetPlatformHandle()?.Handle is { } hwnd and not 0)
+            {
+                WindowsDwmHelper.DisableNativeFrame(hwnd);
+            }
+        };
         Deactivated += (_, _) =>
         {
             if (!_isSavingDialogOpen)

@@ -3,6 +3,7 @@
         x:Class="STool.App.Views.ImageQuickLookWindow"
         Title="图片预览"
         SystemDecorations="None"
+        ExtendClientAreaToDecorationsHint="False"
         TransparencyLevelHint="Transparent"
         Background="Transparent"
         Topmost="True"
@@ -11,54 +12,79 @@
         SizeToContent="WidthAndHeight"
         WindowStartupLocation="CenterScreen">
 
-  <!-- Independent borderless floating Quick-Look (DESIGN.md §5.3: no dark backdrop, no thick white frame) -->
-  <Grid Margin="18">
-    <Border CornerRadius="12"
-            Background="{StaticResource BgSurfaceBrush}"
-            BorderBrush="#3318181D"
-            BorderThickness="1"
-            ClipToBounds="True"
-            BoxShadow="0 16 48 0 #3818181D">
-      <Grid>
-        <Image x:Name="PreviewImage"
-               Stretch="Uniform"
-               MaxWidth="960"
-               MaxHeight="680" />
+  <Window.Styles>
+    <Style Selector="Button.quicklook-hud-btn">
+      <Setter Property="Height" Value="28" />
+      <Setter Property="Padding" Value="10,0" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="#EBFFFFFF" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="Normal" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.quicklook-hud-btn:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#29FFFFFF" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
+    </Style>
+    <Style Selector="Button.quicklook-hud-btn:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#3DFFFFFF" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
+    </Style>
+  </Window.Styles>
 
-        <!-- Bottom floating frosted HUD -->
-        <Border HorizontalAlignment="Center"
-                VerticalAlignment="Bottom"
-                Margin="0,0,0,14"
-                Height="36"
-                Padding="12,0,6,0"
-                CornerRadius="18"
-                Background="#E618181D"
-                BorderBrush="#33FFFFFF"
-                BorderThickness="1">
-          <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-            <TextBlock x:Name="MetaText"
-                       FontSize="12"
-                       Foreground="#E6FFFFFF"
-                       VerticalAlignment="Center" />
-            <Border Width="1" Height="14" Background="#33FFFFFF" VerticalAlignment="Center" />
-            <Button Classes="ghost compact"
-                    Height="26"
-                    Foreground="#FFFFFF"
-                    Content="复制"
-                    Click="OnCopyClick" />
-            <Button Classes="ghost compact"
-                    Height="26"
-                    Foreground="#FFFFFF"
-                    Content="另存为"
-                    Click="OnSaveAsClick" />
-            <Button Classes="ghost compact"
-                    Height="26"
-                    Foreground="#FFFFFF"
-                    Content="关闭"
-                    Click="OnCloseClick" />
-          </StackPanel>
-        </Border>
-      </Grid>
+  <!-- Independent borderless floating Quick-Look (DESIGN.md §5.3: no dark backdrop, no thick white frame) -->
+  <Grid Margin="24,18,24,28" Background="Transparent">
+    <Border CornerRadius="10"
+            Background="{StaticResource BgSurfaceBrush}"
+            BorderBrush="#2418181D"
+            BorderThickness="1"
+            BoxShadow="0 10 24 0 #3018181D, 0 2 8 0 #1418181D">
+      <Border CornerRadius="9" ClipToBounds="True">
+        <Grid MinWidth="320" MinHeight="96">
+          <Image x:Name="PreviewImage"
+                 Stretch="Uniform"
+                 MaxWidth="960"
+                 MaxHeight="680" />
+
+          <!-- Bottom floating frosted HUD (10px outer / 4px concentric inset / 6px button hover) -->
+          <Border HorizontalAlignment="Center"
+                  VerticalAlignment="Bottom"
+                  Margin="12,0,12,14"
+                  Height="36"
+                  Padding="12,3,3,3"
+                  CornerRadius="10"
+                  Background="#E618181D"
+                  BorderBrush="#2BFFFFFF"
+                  BorderThickness="1"
+                  BoxShadow="0 8 20 0 #38000000">
+            <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+              <TextBlock x:Name="MetaText"
+                         FontSize="12"
+                         Foreground="#E6FFFFFF"
+                         VerticalAlignment="Center"
+                         Margin="0,0,8,0" />
+              <Border Width="1"
+                      Height="14"
+                      Background="#33FFFFFF"
+                      VerticalAlignment="Center"
+                      Margin="0,0,6,0" />
+              <Button Classes="quicklook-hud-btn"
+                      Content="复制"
+                      Click="OnCopyClick" />
+              <Button Classes="quicklook-hud-btn"
+                      Content="另存为"
+                      Click="OnSaveAsClick" />
+              <Button Classes="quicklook-hud-btn"
+                      Content="关闭"
+                      Click="OnCloseClick" />
+            </StackPanel>
+          </Border>
+        </Grid>
+      </Border>
     </Border>
   </Grid>
 </Window>

@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
+using STool.Platform.Windows;
 
 namespace STool.Overlay;
 
@@ -34,7 +35,9 @@ public partial class PinWindow : Window
         PinImage.Source = _bitmap;
         ApplyZoom();
 
-        Position = new PixelPoint(initialPosition.X - 10, initialPosition.Y - 10);
+        Position = new PixelPoint(
+            initialPosition.X - (int)Math.Round(16 * pixelScale),
+            initialPosition.Y - (int)Math.Round(12 * pixelScale));
 
         RootHost.PointerEntered += (_, _) => HoverBar.Opacity = 1;
         RootHost.PointerExited += (_, _) => HoverBar.Opacity = 0;
@@ -47,6 +50,13 @@ public partial class PinWindow : Window
             {
                 e.Handled = true;
                 Close();
+            }
+        };
+        Opened += (_, _) =>
+        {
+            if (TryGetPlatformHandle()?.Handle is { } hwnd and not 0)
+            {
+                WindowsDwmHelper.DisableNativeFrame(hwnd);
             }
         };
         Closed += (_, _) => _bitmap?.Dispose();

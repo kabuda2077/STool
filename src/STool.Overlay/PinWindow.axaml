@@ -4,6 +4,7 @@
         x:Class="STool.Overlay.PinWindow"
         Title="STool 钉图"
         SystemDecorations="None"
+        ExtendClientAreaToDecorationsHint="False"
         TransparencyLevelHint="Transparent"
         Background="Transparent"
         Topmost="True"
@@ -11,60 +12,71 @@
         CanResize="False"
         SizeToContent="WidthAndHeight">
 
-  <Grid x:Name="RootHost" Margin="10" Background="Transparent">
+  <Window.Styles>
+    <Style Selector="Button.pin-hud-btn">
+      <Setter Property="Width" Value="26" />
+      <Setter Property="Height" Value="26" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.pin-hud-btn:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#29FFFFFF" />
+    </Style>
+    <Style Selector="Button.pin-hud-btn:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#3DFFFFFF" />
+    </Style>
+  </Window.Styles>
+
+  <Grid x:Name="RootHost" Margin="16,12,16,20" Background="Transparent">
     <Border CornerRadius="6"
             BorderBrush="#3818181D"
             BorderThickness="1"
-            ClipToBounds="True"
-            BoxShadow="0 10 28 0 #3818181D">
-      <Grid>
-        <Image x:Name="PinImage" Stretch="Fill" />
+            BoxShadow="0 8 18 0 #3018181D">
+      <Border CornerRadius="5" ClipToBounds="True">
+        <Grid>
+          <Image x:Name="PinImage" Stretch="Fill" />
 
-        <!-- Hover-revealed top-right controls (DESIGN.md §5.5) -->
-        <Border x:Name="HoverBar"
-                HorizontalAlignment="Right"
-                VerticalAlignment="Top"
-                Margin="6"
-                CornerRadius="6"
-                Background="#D918181D"
-                Padding="2"
-                Opacity="0">
-          <Border.Transitions>
-            <Transitions>
-              <DoubleTransition Property="Opacity" Duration="0:0:0.12" />
-            </Transitions>
-          </Border.Transitions>
-          <StackPanel Orientation="Horizontal" Spacing="2">
-            <Button x:Name="PinToggleBtn"
-                    Width="26"
-                    Height="26"
-                    Padding="0"
-                    CornerRadius="4"
-                    BorderThickness="0"
-                    Background="Transparent"
-                    Click="OnToggleTopmostClick"
-                    ToolTip.Tip="切换置顶">
-              <overlay:OverlayIcon PathData="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1Z"
-                                   StrokeBrush="#FFFFFF"
-                                   Size="13"
-                                   StrokeWidth="1.7" />
-            </Button>
-            <Button Width="26"
-                    Height="26"
-                    Padding="0"
-                    CornerRadius="4"
-                    BorderThickness="0"
-                    Background="Transparent"
-                    Click="OnCloseClick"
-                    ToolTip.Tip="关闭（Esc / 双击）">
-              <overlay:OverlayIcon PathData="M6 6l12 12M18 6L6 18"
-                                   StrokeBrush="#FFFFFF"
-                                   Size="13"
-                                   StrokeWidth="1.7" />
-            </Button>
-          </StackPanel>
-        </Border>
-      </Grid>
+          <!-- Hover-revealed top-right controls (DESIGN.md §5.5) -->
+          <Border x:Name="HoverBar"
+                  HorizontalAlignment="Right"
+                  VerticalAlignment="Top"
+                  Margin="6"
+                  CornerRadius="6"
+                  Background="#D918181D"
+                  Padding="2"
+                  Opacity="0">
+            <Border.Transitions>
+              <Transitions>
+                <DoubleTransition Property="Opacity" Duration="0:0:0.12" />
+              </Transitions>
+            </Border.Transitions>
+            <StackPanel Orientation="Horizontal" Spacing="2">
+              <Button x:Name="PinToggleBtn"
+                      Classes="pin-hud-btn"
+                      Click="OnToggleTopmostClick"
+                      ToolTip.Tip="切换置顶">
+                <overlay:OverlayIcon PathData="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1Z"
+                                     StrokeBrush="#FFFFFF"
+                                     Size="13"
+                                     StrokeWidth="1.7" />
+              </Button>
+              <Button Classes="pin-hud-btn"
+                      Click="OnCloseClick"
+                      ToolTip.Tip="关闭（Esc / 双击）">
+                <overlay:OverlayIcon PathData="M6 6l12 12M18 6L6 18"
+                                     StrokeBrush="#FFFFFF"
+                                     Size="13"
+                                     StrokeWidth="1.7" />
+              </Button>
+            </StackPanel>
+          </Border>
+        </Grid>
+      </Border>
     </Border>
   </Grid>
 </Window>

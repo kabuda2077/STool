@@ -4,6 +4,7 @@
         x:Class="STool.Overlay.ScreenshotOverlayWindow"
         Title="STool 截图"
         SystemDecorations="None"
+        ExtendClientAreaToDecorationsHint="False"
         Topmost="True"
         ShowInTaskbar="False"
         CanResize="False"

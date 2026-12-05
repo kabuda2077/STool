@@ -43,7 +43,7 @@ public sealed record ClipboardCapturePayload(
     int ImageHeight,
     string SourceApp)
 {
-    public const int MaxImageBytes = 10 * 1024 * 1024;
+    public const int MaxImageBytes = 20 * 1024 * 1024;
 
     public static ClipboardCapturePayload FromText(string text, string sourceApp) =>
         new(ClipboardItemKind.Text, text, [], null, 0, 0, sourceApp);

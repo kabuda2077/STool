@@ -519,7 +519,11 @@ public sealed class WindowsClipboardService : IDisposable
 
         var hGlobal = new HGLOBAL(handle.Value);
         var size = PInvoke.GlobalSize(hGlobal);
-        if (size == 0 || size > ClipboardCapturePayload.MaxImageBytes + 1024 * 1024)
+        // Allow up to 64 MB raw uncompressed DIB (e.g. 4K 32bpp = 33 MB); final PNG is capped at MaxImageBytes (20 MB).
+        var maxRawBytes = format == CfDib
+            ? 64UL * 1024 * 1024
+            : (ulong)ClipboardCapturePayload.MaxImageBytes + 1024 * 1024;
+        if (size == 0 || size > maxRawBytes)
         {
             return null;
         }

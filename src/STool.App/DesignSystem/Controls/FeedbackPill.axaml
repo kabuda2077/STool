@@ -3,35 +3,39 @@
              x:Class="STool.App.DesignSystem.Controls.FeedbackPill"
              HorizontalAlignment="Center"
              VerticalAlignment="Bottom"
-             Margin="0,0,0,44"
+             Margin="0,0,0,26"
              IsHitTestVisible="False">
-  <Border x:Name="PillBorder"
-          Height="30"
-          Padding="12,0"
-          CornerRadius="15"
-          Background="{StaticResource BgSurfaceBrush}"
-          BorderBrush="{StaticResource BorderBrushDefault}"
-          BorderThickness="1"
-          BoxShadow="0 4 14 0 #1A18181D"
-          Opacity="0"
-          IsVisible="False">
-    <Border.Transitions>
+  <!-- Outer host provides 24x18 transparent shadow breathing room so Opacity layer never clips BoxShadow -->
+  <Panel x:Name="PillHost"
+         Opacity="0"
+         IsVisible="False">
+    <Panel.Transitions>
       <Transitions>
         <DoubleTransition Property="Opacity" Duration="0:0:0.16" />
       </Transitions>
-    </Border.Transitions>
-    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="7">
-      <Ellipse x:Name="ToneDot"
-               Width="6"
-               Height="6"
-               VerticalAlignment="Center"
-               IsVisible="False" />
-      <TextBlock x:Name="MessageText"
-                 FontFamily="{StaticResource AppFontFamily}"
-                 FontSize="12"
-                 FontWeight="Normal"
-                 Foreground="{StaticResource TextPrimaryBrush}"
-                 VerticalAlignment="Center" />
-    </StackPanel>
-  </Border>
+    </Panel.Transitions>
+    <Border x:Name="PillBorder"
+            Margin="24,18"
+            Height="30"
+            Padding="13,0"
+            CornerRadius="15"
+            Background="{StaticResource BgSurfaceBrush}"
+            BorderBrush="{StaticResource BorderBrushDefault}"
+            BorderThickness="1"
+            BoxShadow="0 4 14 0 #1A18181D">
+      <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="7">
+        <Ellipse x:Name="ToneDot"
+                 Width="6"
+                 Height="6"
+                 VerticalAlignment="Center"
+                 IsVisible="False" />
+        <TextBlock x:Name="MessageText"
+                   FontFamily="{StaticResource AppFontFamily}"
+                   FontSize="12"
+                   FontWeight="Normal"
+                   Foreground="{StaticResource TextPrimaryBrush}"
+                   VerticalAlignment="Center" />
+      </StackPanel>
+    </Border>
+  </Panel>
 </UserControl>

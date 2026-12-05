@@ -151,29 +151,59 @@ public sealed class SlidingSegmentedControl : Border
     private void ApplyVariantVisuals()
     {
         var surfaceBrush = ResolveBrush("BgSurfaceBrush", Colors.White);
-        var borderBrush = ResolveBrush("BorderBrushDefault", Color.Parse("#E2E2E8"));
-
         _pill.Background = surfaceBrush;
-        _pill.BorderBrush = borderBrush;
 
         switch (Variant)
         {
             case SegmentedVariant.TransparentNav:
                 Background = Brushes.Transparent;
                 Padding = new Thickness(0);
-                Height = 30;
+                Height = 28;
+                _pill.CornerRadius = new CornerRadius(6);
+                _pill.BorderThickness = new Thickness(1);
+                _pill.BorderBrush = new SolidColorBrush(Color.Parse("#1818181D"));
+                _pill.BoxShadow = new BoxShadows(new BoxShadow
+                {
+                    OffsetX = 0,
+                    OffsetY = 1,
+                    Blur = 3,
+                    Spread = 0,
+                    Color = Color.Parse("#1A18181D")
+                });
                 if (_buttonsPanel is StackPanel spNav) spNav.Spacing = 4;
                 break;
             case SegmentedVariant.CanvasTrack:
                 Background = ResolveBrush("BgControlCanvasBrush", Color.Parse("#E6E6ED"));
                 Padding = new Thickness(2);
                 Height = 28;
+                _pill.CornerRadius = new CornerRadius(4);
+                _pill.BorderThickness = new Thickness(0);
+                _pill.BorderBrush = Brushes.Transparent;
+                _pill.BoxShadow = new BoxShadows(new BoxShadow
+                {
+                    OffsetX = 0,
+                    OffsetY = 1,
+                    Blur = 2,
+                    Spread = 0,
+                    Color = Color.Parse("#1A18181D")
+                });
                 if (_buttonsPanel is StackPanel spCan) spCan.Spacing = 2;
                 break;
             default:
                 Background = ResolveBrush("BgControlBrush", Color.Parse("#EFEFF3"));
                 Padding = new Thickness(2);
                 Height = 28;
+                _pill.CornerRadius = new CornerRadius(4);
+                _pill.BorderThickness = new Thickness(0);
+                _pill.BorderBrush = Brushes.Transparent;
+                _pill.BoxShadow = new BoxShadows(new BoxShadow
+                {
+                    OffsetX = 0,
+                    OffsetY = 1,
+                    Blur = 2,
+                    Spread = 0,
+                    Color = Color.Parse("#1A18181D")
+                });
                 if (_buttonsPanel is StackPanel spCard) spCard.Spacing = 2;
                 break;
         }

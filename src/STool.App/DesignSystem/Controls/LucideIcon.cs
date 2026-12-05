@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Media;
 
 namespace STool.App.DesignSystem.Controls;
@@ -7,6 +8,7 @@ namespace STool.App.DesignSystem.Controls;
 /// <summary>
 /// Renders a crisp 24x24 Lucide optical-grid vector stroke icon with exact stroke width,
 /// optional fill (for starred / pinned states), and optional rotation.
+/// Shares TextElement.ForegroundProperty so Button hover/pressed foreground transitions propagate natively.
 /// </summary>
 public sealed class LucideIcon : Control
 {
@@ -17,7 +19,7 @@ public sealed class LucideIcon : Control
         AvaloniaProperty.Register<LucideIcon, Geometry?>(nameof(SecondaryData));
 
     public static readonly StyledProperty<IBrush?> ForegroundProperty =
-        AvaloniaProperty.Register<LucideIcon, IBrush?>(nameof(Foreground), Brushes.Black, inherits: true);
+        TextElement.ForegroundProperty.AddOwner<LucideIcon>();
 
     public static readonly StyledProperty<double> IconSizeProperty =
         AvaloniaProperty.Register<LucideIcon, double>(nameof(IconSize), 15.0);

@@ -34,9 +34,9 @@ public partial class FeedbackPill : UserControl
         _collapseTimer.Tick += (_, _) =>
         {
             _collapseTimer.Stop();
-            if (PillBorder.Opacity <= 0.01)
+            if (PillHost.Opacity <= 0.01)
             {
-                PillBorder.IsVisible = false;
+                PillHost.IsVisible = false;
             }
         };
 
@@ -44,7 +44,7 @@ public partial class FeedbackPill : UserControl
         _hideTimer.Tick += (_, _) =>
         {
             _hideTimer.Stop();
-            PillBorder.Opacity = 0;
+            PillHost.Opacity = 0;
             _collapseTimer.Stop();
             _collapseTimer.Start();
         };
@@ -74,8 +74,8 @@ public partial class FeedbackPill : UserControl
                     break;
             }
 
-            PillBorder.IsVisible = true;
-            PillBorder.Opacity = 1;
+            PillHost.IsVisible = true;
+            PillHost.Opacity = 1;
 
             _hideTimer.Interval = TimeSpan.FromMilliseconds(durationMs);
             _hideTimer.Start();

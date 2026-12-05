@@ -112,6 +112,7 @@ public partial class ScreenshotOverlayWindow : Window
         CaptureCanvas.Width = Width;
         CaptureCanvas.Height = Height;
         CaptureCanvas.PixelScale = scale;
+        Cursor = new Cursor(StandardCursorType.Cross);
         CaptureCanvas.InvalidateVisual();
 
         // Acquire foreground activation cleanly + install global WH_KEYBOARD_LL Esc fallback (ARCHITECTURE.md §2.3).
@@ -335,8 +336,15 @@ public partial class ScreenshotOverlayWindow : Window
 
         if (_dragMode == DragMode.None)
         {
+            if (IsOverUiChrome(e.Source as Visual))
+            {
+                Cursor = new Cursor(StandardCursorType.Arrow);
+                return;
+            }
+
             if (_selection is null)
             {
+                Cursor = new Cursor(StandardCursorType.Cross);
                 CaptureCanvas.HoverSnapRect = FindSnapRectAt((int)physPt.X, (int)physPt.Y);
                 CaptureCanvas.ShowMagnifier = true;
                 CaptureCanvas.InvalidateVisual();
@@ -410,6 +418,7 @@ public partial class ScreenshotOverlayWindow : Window
 
             CaptureCanvas.ShowMagnifier = _selection is null;
             PositionToolbarsAndHints();
+            UpdateCursorForPoint(e.GetPosition(CaptureCanvas));
             CaptureCanvas.InvalidateVisual();
             return;
         }
@@ -779,19 +788,26 @@ public partial class ScreenshotOverlayWindow : Window
         if (_frame is null || _selection is not { } sel || _callbacks is null) return;
         CommitInlineText();
 
-        using var composite = AnnotationRenderer.RenderCompositeSelection(_frame, sel, _history.Items, _inPlaceResult?.Blocks, _showInPlaceOverlay);
-        using var ms = new MemoryStream();
-        composite.Save(ms);
-        var pngBytes = ms.ToArray();
+        try
+        {
+            using var composite = AnnotationRenderer.RenderCompositeSelection(_frame, sel, _history.Items, _inPlaceResult?.Blocks, _showInPlaceOverlay);
+            using var ms = new MemoryStream();
+            composite.Save(ms);
+            var pngBytes = ms.ToArray();
 
-        if (await _callbacks.CopyImagePngAsync(pngBytes))
-        {
-            CloseSafely();
-            _callbacks.ShowSystemFeedback?.Invoke("截图已复制到剪贴板", false);
+            if (await _callbacks.CopyImagePngAsync(pngBytes))
+            {
+                CloseSafely();
+                _callbacks.ShowSystemFeedback?.Invoke("截图已复制到剪贴板", false);
+            }
+            else
+            {
+                ShowOverlayStatus("写入剪贴板失败，请重试", isWarning: false, isError: true);
+            }
         }
-        else
+        catch (Exception ex)
         {
-            ShowOverlayStatus("写入剪贴板失败，请重试", isWarning: false, isError: true);
+            ShowOverlayStatus($"截图复制失败：{ex.Message}", isWarning: false, isError: true);
         }
     }
 
@@ -1023,7 +1039,7 @@ public partial class ScreenshotOverlayWindow : Window
             DragMode.ResizeN or DragMode.ResizeS => new Cursor(StandardCursorType.SizeNorthSouth),
             DragMode.ResizeW or DragMode.ResizeE => new Cursor(StandardCursorType.SizeWestEast),
             DragMode.MoveSelection => new Cursor(StandardCursorType.SizeAll),
-            _ => new Cursor(StandardCursorType.Cross)
+            _ => new Cursor(StandardCursorType.Arrow)
         };
     }
 

@@ -135,7 +135,7 @@ public partial class App : Application
             _services.GetRequiredService<ScreenCaptureService>(),
             logger,
             new ScreenshotSessionCallbacks(
-                CopyImagePngAsync: bytes => _clipboardService.WriteImagePngAsync(bytes),
+                CopyImagePngAsync: bytes => _clipboardService.WriteImagePngAsync(bytes, suppressHistoryRecord: false),
                 CopyTextAsync: text => _clipboardService.WriteTextAsync(text),
                 OnOcrCompleted: result => Dispatcher.UIThread.Post(() => ShowOcrResultWindow(result.FullText)),
                 RunOcrAsync: (bgra, w, h, png, ct) => ocrService.RecognizeAsync(bgra, w, h, png, ct),

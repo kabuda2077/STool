@@ -1,14 +1,69 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
+using System.Runtime.InteropServices.WindowsRuntime;
+using Windows.Graphics.Imaging;
+using Windows.Storage.Streams;
 
 namespace STool.Platform.Windows.Clipboard;
 
 /// <summary>
-/// Pure managed DIB (CF_DIB / CF_DIBV5) to PNG encoder and PNG header reader
-/// with zero GDI+/System.Drawing dependencies.
+/// Pure managed DIB (CF_DIB / CF_DIBV5) to PNG encoder, PNG header reader,
+/// and WinRT WIC PNG to standard 32bpp CF_DIB converter for universal Windows paste compatibility.
 /// </summary>
 internal static class DibPngCodec
 {
+    public static bool TryConvertPngToDib(byte[] pngBytes, out byte[] dibBytes)
+    {
+        dibBytes = [];
+        if (pngBytes.Length < 24) return false;
+
+        try
+        {
+            using var ras = new InMemoryRandomAccessStream();
+            ras.WriteAsync(pngBytes.AsBuffer()).AsTask().GetAwaiter().GetResult();
+            ras.Seek(0);
+
+            var decoder = BitmapDecoder.CreateAsync(ras).AsTask().GetAwaiter().GetResult();
+            var width = (int)decoder.PixelWidth;
+            var height = (int)decoder.PixelHeight;
+            if (width <= 0 || height <= 0) return false;
+
+            var pixelData = decoder.GetPixelDataAsync(
+                BitmapPixelFormat.Bgra8,
+                BitmapAlphaMode.Straight,
+                new BitmapTransform(),
+                ExifOrientationMode.IgnoreExifOrientation,
+                ColorManagementMode.DoNotColorManage).AsTask().GetAwaiter().GetResult();
+
+            var bgra = pixelData.DetachPixelData();
+            var stride = width * 4;
+            if (bgra.Length < stride * height) return false;
+
+            // Build standard 40-byte BITMAPINFOHEADER + bottom-up 32bpp BGRA pixels (universal CF_DIB)
+            var dib = new byte[40 + stride * height];
+            BinaryPrimitives.WriteInt32LittleEndian(dib.AsSpan(0, 4), 40);
+            BinaryPrimitives.WriteInt32LittleEndian(dib.AsSpan(4, 4), width);
+            BinaryPrimitives.WriteInt32LittleEndian(dib.AsSpan(8, 4), height); // positive = bottom-up (widest app support)
+            BinaryPrimitives.WriteUInt16LittleEndian(dib.AsSpan(12, 2), 1);   // planes
+            BinaryPrimitives.WriteUInt16LittleEndian(dib.AsSpan(14, 2), 32);  // bpp
+            BinaryPrimitives.WriteUInt32LittleEndian(dib.AsSpan(16, 4), 0);   // BI_RGB
+            BinaryPrimitives.WriteInt32LittleEndian(dib.AsSpan(20, 4), stride * height);
+
+            for (var y = 0; y < height; y++)
+            {
+                var srcRow = (height - 1 - y) * stride;
+                var dstRow = 40 + y * stride;
+                System.Buffer.BlockCopy(bgra, srcRow, dib, dstRow, stride);
+            }
+
+            dibBytes = dib;
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
     public static bool TryReadPngDimensions(byte[] pngBytes, out int width, out int height)
     {
         width = 0;

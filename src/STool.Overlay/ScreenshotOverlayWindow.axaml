@@ -17,6 +17,7 @@
       <Setter Property="CornerRadius" Value="6" />
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Cursor" Value="Hand" />
       <Setter Property="HorizontalContentAlignment" Value="Center" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
@@ -36,6 +37,7 @@
       <Setter Property="CornerRadius" Value="6" />
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Background" Value="#0066CC" />
+      <Setter Property="Cursor" Value="Hand" />
       <Setter Property="HorizontalContentAlignment" Value="Center" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
@@ -50,6 +52,7 @@
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="Foreground" Value="#666672" />
+      <Setter Property="Cursor" Value="Hand" />
       <Setter Property="FontFamily" Value="Segoe UI, Microsoft YaHei UI" />
       <Setter Property="FontSize" Value="12" />
       <Setter Property="FontWeight" Value="Normal" />
@@ -101,6 +104,7 @@
     <!-- Floating Main Toolbar (Lucide 16px / 1.75 pure icons) -->
     <Border x:Name="MainToolbar"
             IsVisible="False"
+            Cursor="Arrow"
             Height="38"
             Padding="4"
             CornerRadius="10"
@@ -174,6 +178,7 @@
     <!-- Concentric Annotation Subbar (36px tall, 4px padding, 10px outer / 6px inner radius) -->
     <Border x:Name="AnnotationSubbar"
             IsVisible="False"
+            Cursor="Arrow"
             Height="36"
             Padding="4"
             CornerRadius="10"

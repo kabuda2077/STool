@@ -103,18 +103,24 @@ public sealed class WindowsClipboardService : IDisposable
         return tcs.Task;
     }
 
-    public Task<bool> WriteImagePngAsync(byte[] pngBytes)
+    public async Task<bool> WriteImagePngAsync(byte[] pngBytes, bool suppressHistoryRecord = true)
     {
+        if (pngBytes.Length == 0) return false;
         Start();
+
+        // Decode PNG -> universal 32bpp CF_DIB on an MTA ThreadPool thread (never block STA on WinRT async).
+        var dibBytes = await Task.Run(() =>
+            DibPngCodec.TryConvertPngToDib(pngBytes, out var dib) ? dib : null);
+
         var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         if (_writerQueue.IsAddingCompleted)
         {
             tcs.SetResult(false);
-            return tcs.Task;
+            return await tcs.Task;
         }
 
-        _writerQueue.Add(() => tcs.SetResult(WriteImageOnWriterSta(pngBytes)));
-        return tcs.Task;
+        _writerQueue.Add(() => tcs.SetResult(WriteImageOnWriterSta(pngBytes, dibBytes, suppressHistoryRecord)));
+        return await tcs.Task;
     }
 
     public Task<bool> WriteFilesAsync(IReadOnlyList<string> filePaths)
@@ -348,15 +354,33 @@ public sealed class WindowsClipboardService : IDisposable
         }
     }
 
-    private bool WriteImageOnWriterSta(byte[] pngBytes)
+    private bool WriteImageOnWriterSta(byte[] pngBytes, byte[]? dibBytes, bool suppressHistoryRecord)
     {
         if (pngBytes.Length == 0) return false;
+
         if (!TryOpenClipboardOnSta(HWND.Null)) return false;
         try
         {
             if (!PInvoke.EmptyClipboard()) return false;
-            if (_fmtPng == 0 || !SetGlobalBytesLocked(_fmtPng, pngBytes)) return false;
-            AttachSelfWriteMarkerLocked();
+
+            var wroteAny = false;
+            if (dibBytes is { Length: > 40 } && SetGlobalBytesLocked(CfDib, dibBytes))
+            {
+                wroteAny = true;
+            }
+
+            if (_fmtPng != 0 && SetGlobalBytesLocked(_fmtPng, pngBytes))
+            {
+                wroteAny = true;
+            }
+
+            if (!wroteAny) return false;
+
+            if (suppressHistoryRecord)
+            {
+                AttachSelfWriteMarkerLocked();
+            }
+
             return true;
         }
         finally

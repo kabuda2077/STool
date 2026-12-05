@@ -3,9 +3,9 @@
              x:Class="STool.App.DesignSystem.Controls.FeedbackPill"
              HorizontalAlignment="Center"
              VerticalAlignment="Bottom"
-             Margin="0,0,0,26"
+             Margin="0,0,0,28"
              IsHitTestVisible="False">
-  <!-- Outer host provides 24x18 transparent shadow breathing room so Opacity layer never clips BoxShadow -->
+  <!-- Outer host provides transparent shadow breathing room; matches preview 6px rounded bar (NOT pill capsule) -->
   <Panel x:Name="PillHost"
          Opacity="0"
          IsVisible="False">
@@ -15,14 +15,14 @@
       </Transitions>
     </Panel.Transitions>
     <Border x:Name="PillBorder"
-            Margin="24,18"
+            Margin="20,16"
             Height="30"
-            Padding="13,0"
-            CornerRadius="15"
+            Padding="14,0"
+            CornerRadius="6"
             Background="{StaticResource BgSurfaceBrush}"
             BorderBrush="{StaticResource BorderBrushDefault}"
             BorderThickness="1"
-            BoxShadow="0 4 14 0 #1A18181D">
+            BoxShadow="0 2 8 0 #1818181D">
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="7">
         <Ellipse x:Name="ToneDot"
                  Width="6"
@@ -33,7 +33,7 @@
                    FontFamily="{StaticResource AppFontFamily}"
                    FontSize="12"
                    FontWeight="Normal"
-                   Foreground="{StaticResource TextPrimaryBrush}"
+                   Foreground="{StaticResource TextSecondaryBrush}"
                    VerticalAlignment="Center" />
       </StackPanel>
     </Border>

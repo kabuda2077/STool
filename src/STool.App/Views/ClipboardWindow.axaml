@@ -273,11 +273,11 @@
         <controls:FeedbackPill x:Name="Feedback" />
       </Grid>
 
-      <!-- Bottom Footer Bar -->
+      <!-- Bottom Footer Bar (compact vertical spacing) -->
       <Grid Grid.Row="4"
             ColumnDefinitions="*,Auto"
-            Height="38"
-            Margin="12,2,8,4">
+            Height="28"
+            Margin="12,4,8,4">
         <TextBlock Grid.Column="0"
                    Text="{Binding CountText}"
                    FontSize="12"

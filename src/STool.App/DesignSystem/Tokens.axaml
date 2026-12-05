@@ -92,8 +92,8 @@
   <Thickness x:Key="BorderThin">1</Thickness>
   <x:Double x:Key="ControlHeightStandard">32</x:Double>
   <x:Double x:Key="ControlHeightCompact">28</x:Double>
-  <x:Double x:Key="CaptionButtonWidth">40</x:Double>
-  <x:Double x:Key="CaptionButtonHeight">32</x:Double>
+  <x:Double x:Key="CaptionButtonWidth">36</x:Double>
+  <x:Double x:Key="CaptionButtonHeight">28</x:Double>
 
   <!-- Override FluentTheme selection highlight to Apple System Blue -->
   <SolidColorBrush x:Key="TextControlSelectionHighlightColor" Color="#380066CC" />

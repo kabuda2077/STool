@@ -47,8 +47,8 @@
         <Border Classes="card" ClipToBounds="True">
           <Grid RowDefinitions="*,1,*">
 
-            <!-- TOP PANE: Source (#FFFFFF) -->
-            <Grid Grid.Row="0" RowDefinitions="*,44" Background="{StaticResource BgSurfaceBrush}">
+            <!-- TOP PANE: Source (inherits #FFFFFF from outer card so top rounded corners stay unbroken) -->
+            <Grid Grid.Row="0" RowDefinitions="*,44">
               <TextBox x:Name="SourceInputBox"
                        Grid.Row="0"
                        Classes="flat-editor"
@@ -94,89 +94,93 @@
             <!-- 1px Divider -->
             <Border Grid.Row="1" Background="{StaticResource DividerBrush}" />
 
-            <!-- BOTTOM PANE: Target (#F8F8FA) -->
-            <Grid Grid.Row="2" RowDefinitions="*,44" Background="{StaticResource BgSubtleBrush}">
+            <!-- BOTTOM PANE: Target (#F8F8FA with matching 11px bottom corner radius so card corners stay continuous) -->
+            <Border Grid.Row="2"
+                    CornerRadius="0,0,11,11"
+                    Background="{StaticResource BgSubtleBrush}">
+              <Grid RowDefinitions="*,44">
 
-              <!-- 1. Empty State -->
-              <TextBlock Grid.Row="0"
-                         Grid.RowSpan="2"
-                         Text="译文将显示在这里"
-                         FontSize="12.5"
-                         Foreground="{StaticResource TextHintBrush}"
-                         HorizontalAlignment="Center"
-                         VerticalAlignment="Center"
-                         IsVisible="{Binding ShowEmptyTarget}" />
-
-              <!-- 2. Bing Loading Skeleton -->
-              <StackPanel Grid.Row="0"
-                          Grid.RowSpan="2"
-                          Margin="14,16"
-                          Spacing="10"
-                          IsVisible="{Binding IsBingLoading}">
-                <Border Height="12" Width="380" HorizontalAlignment="Left" CornerRadius="6" Background="{StaticResource BgControlHoverBrush}" />
-                <Border Height="12" Width="310" HorizontalAlignment="Left" CornerRadius="6" Background="{StaticResource BgControlHoverBrush}" />
-                <Border Height="12" Width="210" HorizontalAlignment="Left" CornerRadius="6" Background="{StaticResource BgControlHoverBrush}" />
-              </StackPanel>
-
-              <!-- 3. Error State (Unified StatePanel) -->
-              <controls:StatePanel Grid.Row="0"
-                                   Grid.RowSpan="2"
-                                   Title="{Binding ErrorTitle}"
-                                   Description="{Binding ErrorMessage}"
-                                   IsVisible="{Binding HasError}">
-                <controls:StatePanel.ActionsContent>
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button Classes="secondary compact"
-                            Content="检查连接"
-                            IsVisible="{Binding ShowCheckConnectionButton}"
-                            Command="{Binding CheckConnectionCommand}" />
-                    <Button Classes="primary compact"
-                            Content="重试"
-                            Command="{Binding RetryCommand}" />
-                  </StackPanel>
-                </controls:StatePanel.ActionsContent>
-              </controls:StatePanel>
-
-              <!-- 4. Result / Streaming Text -->
-              <TextBox Grid.Row="0"
-                       Classes="flat-editor"
-                       Text="{Binding TargetText, Mode=OneWay}"
-                       Opacity="{Binding TargetOpacity}"
-                       IsReadOnly="True"
-                       TextWrapping="Wrap"
-                       BorderThickness="0"
-                       Background="Transparent"
-                       Padding="14,12,14,8"
-                       FontSize="13.5"
-                       VerticalContentAlignment="Top"
-                       IsVisible="{Binding ShowTargetEditor}"
-                       ScrollViewer.VerticalScrollBarVisibility="Auto"
-                       ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
-
-              <!-- Target Bottom Action Bar -->
-              <Grid Grid.Row="1"
-                    ColumnDefinitions="*,Auto"
-                    Margin="14,0"
-                    IsVisible="{Binding ShowTargetFooter}">
-                <TextBlock Grid.Column="0"
-                           Text="正在生成…"
-                           FontSize="11.5"
+                <!-- 1. Empty State -->
+                <TextBlock Grid.Row="0"
+                           Grid.RowSpan="2"
+                           Text="译文将显示在这里"
+                           FontSize="12.5"
                            Foreground="{StaticResource TextHintBrush}"
+                           HorizontalAlignment="Center"
                            VerticalAlignment="Center"
-                           IsVisible="{Binding IsAiStreaming}" />
+                           IsVisible="{Binding ShowEmptyTarget}" />
 
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                  <Button Classes="secondary compact"
-                          Content="复制"
-                          IsEnabled="{Binding CanCopyResult}"
-                          Command="{Binding CopyResultCommand}" />
-                  <Button Classes="primary compact"
-                          Content="复制并关闭"
-                          IsEnabled="{Binding CanCopyResult}"
-                          Command="{Binding CopyAndCloseCommand}" />
+                <!-- 2. Bing Loading Skeleton -->
+                <StackPanel Grid.Row="0"
+                            Grid.RowSpan="2"
+                            Margin="14,16"
+                            Spacing="10"
+                            IsVisible="{Binding IsBingLoading}">
+                  <Border Height="12" Width="380" HorizontalAlignment="Left" CornerRadius="6" Background="{StaticResource BgControlHoverBrush}" />
+                  <Border Height="12" Width="310" HorizontalAlignment="Left" CornerRadius="6" Background="{StaticResource BgControlHoverBrush}" />
+                  <Border Height="12" Width="210" HorizontalAlignment="Left" CornerRadius="6" Background="{StaticResource BgControlHoverBrush}" />
                 </StackPanel>
+
+                <!-- 3. Error State (Unified StatePanel) -->
+                <controls:StatePanel Grid.Row="0"
+                                     Grid.RowSpan="2"
+                                     Title="{Binding ErrorTitle}"
+                                     Description="{Binding ErrorMessage}"
+                                     IsVisible="{Binding HasError}">
+                  <controls:StatePanel.ActionsContent>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <Button Classes="secondary compact"
+                              Content="检查连接"
+                              IsVisible="{Binding ShowCheckConnectionButton}"
+                              Command="{Binding CheckConnectionCommand}" />
+                      <Button Classes="primary compact"
+                              Content="重试"
+                              Command="{Binding RetryCommand}" />
+                    </StackPanel>
+                  </controls:StatePanel.ActionsContent>
+                </controls:StatePanel>
+
+                <!-- 4. Result / Streaming Text -->
+                <TextBox Grid.Row="0"
+                         Classes="flat-editor"
+                         Text="{Binding TargetText, Mode=OneWay}"
+                         Opacity="{Binding TargetOpacity}"
+                         IsReadOnly="True"
+                         TextWrapping="Wrap"
+                         BorderThickness="0"
+                         Background="Transparent"
+                         Padding="14,12,14,8"
+                         FontSize="13.5"
+                         VerticalContentAlignment="Top"
+                         IsVisible="{Binding ShowTargetEditor}"
+                         ScrollViewer.VerticalScrollBarVisibility="Auto"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
+
+                <!-- Target Bottom Action Bar -->
+                <Grid Grid.Row="1"
+                      ColumnDefinitions="*,Auto"
+                      Margin="14,0"
+                      IsVisible="{Binding ShowTargetFooter}">
+                  <TextBlock Grid.Column="0"
+                             Text="正在生成…"
+                             FontSize="11.5"
+                             Foreground="{StaticResource TextHintBrush}"
+                             VerticalAlignment="Center"
+                             IsVisible="{Binding IsAiStreaming}" />
+
+                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <Button Classes="secondary compact"
+                            Content="复制"
+                            IsEnabled="{Binding CanCopyResult}"
+                            Command="{Binding CopyResultCommand}" />
+                    <Button Classes="primary compact"
+                            Content="复制并关闭"
+                            IsEnabled="{Binding CanCopyResult}"
+                            Command="{Binding CopyAndCloseCommand}" />
+                  </StackPanel>
+                </Grid>
               </Grid>
-            </Grid>
+            </Border>
           </Grid>
         </Border>
 

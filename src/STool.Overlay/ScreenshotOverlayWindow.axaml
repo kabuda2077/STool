@@ -200,17 +200,17 @@
       </StackPanel>
     </Border>
 
-    <!-- Non-blocking Overlay Status Pill -->
+    <!-- Non-blocking Overlay Status Toast (6px radius matching app feedback bar) -->
     <Border x:Name="StatusPill"
             IsVisible="False"
             IsHitTestVisible="False"
             Height="30"
-            Padding="12,0"
-            CornerRadius="15"
+            Padding="14,0"
+            CornerRadius="6"
             Background="#FFFFFF"
             BorderBrush="#E2E2E8"
             BorderThickness="1"
-            BoxShadow="0 4 14 0 #2218181D"
+            BoxShadow="0 2 10 0 #1C18181D"
             ZIndex="12">
       <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
         <Ellipse x:Name="StatusDot" Width="6" Height="6" IsVisible="False" VerticalAlignment="Center" />

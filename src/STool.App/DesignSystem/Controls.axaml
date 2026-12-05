@@ -38,10 +38,10 @@
     <Setter Property="Background" Value="{StaticResource DividerBrush}" />
   </Style>
 
-  <!-- Window Caption Buttons (Option A: 40x32, border-radius 0, flush top-right) -->
+  <!-- Window Caption Buttons (Option A refined: 36x28, border-radius 0, flush top-right) -->
   <Style Selector="Button.caption-btn">
-    <Setter Property="Width" Value="40" />
-    <Setter Property="Height" Value="32" />
+    <Setter Property="Width" Value="36" />
+    <Setter Property="Height" Value="28" />
     <Setter Property="Padding" Value="0" />
     <Setter Property="CornerRadius" Value="0" />
     <Setter Property="BorderThickness" Value="0" />
@@ -339,7 +339,7 @@
     <Setter Property="Background" Value="{StaticResource BgSurfaceBrush}" />
     <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="BoxShadow" Value="0 0 0 2 #260066CC" />
+    <Setter Property="BoxShadow" Value="none" />
   </Style>
   <Style Selector="TextBox /template/ TextBlock#PART_Watermark">
     <Setter Property="Foreground" Value="{StaticResource TextHintBrush}" />

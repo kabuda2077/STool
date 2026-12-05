@@ -38,7 +38,10 @@
 
             <Border Grid.Row="1" Background="{StaticResource DividerBrush}" />
 
-            <Border Grid.Row="2" Background="{StaticResource BgSubtleBrush}" Padding="12,0">
+            <Border Grid.Row="2"
+                    CornerRadius="0,0,11,11"
+                    Background="{StaticResource BgSubtleBrush}"
+                    Padding="12,0">
               <StackPanel Orientation="Horizontal"
                           HorizontalAlignment="Right"
                           VerticalAlignment="Center"

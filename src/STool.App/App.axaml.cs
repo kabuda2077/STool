@@ -13,6 +13,7 @@ using STool.Core.AI;
 using STool.Core.Clipboard;
 using STool.Core.Configuration;
 using STool.Core.Diagnostics;
+using STool.Core.Lan;
 using STool.Core.Ocr;
 using STool.Core.Security;
 using STool.Core.Translation;
@@ -35,6 +36,9 @@ public partial class App : Application
     private TranslationViewModel? _translationViewModel;
     private ClipboardWindow? _clipboardWindow;
     private ClipboardViewModel? _clipboardViewModel;
+    private LanTransferWindow? _lanTransferWindow;
+    private LanTransferViewModel? _lanTransferViewModel;
+    private LanTransferServer? _lanTransferServer;
     private GlobalHotkeyService? _hotkeyService;
     private WindowsClipboardService? _clipboardService;
     private ScreenshotSessionCoordinator? _screenshotCoordinator;
@@ -79,6 +83,7 @@ public partial class App : Application
         collection.AddSingleton<InPlaceTranslationPipeline>();
         collection.AddSingleton<ScreenCaptureService>();
         collection.AddSingleton<ClipboardRepository>();
+        collection.AddSingleton<LanTransferServer>();
         collection.AddSingleton<GlobalHotkeyService>();
 
         _services = collection.BuildServiceProvider();
@@ -143,6 +148,8 @@ public partial class App : Application
                     }
                 })));
 
+        _lanTransferServer = _services.GetRequiredService<LanTransferServer>();
+
         _hotkeyService = _services.GetRequiredService<GlobalHotkeyService>();
         _hotkeyService.Start();
         var hotkeyResults = _hotkeyService.ApplyBindings(loadResult.Config.General.Hotkeys);
@@ -185,6 +192,11 @@ public partial class App : Application
             _clipboardService,
             configStore);
 
+        _lanTransferViewModel = new LanTransferViewModel(
+            _lanTransferServer,
+            configStore,
+            text => _clipboardService.WriteTextAsync(text));
+
         var startupArgs = desktop.Args ?? [];
         if (startupArgs.Contains("--translate", StringComparer.OrdinalIgnoreCase))
         {
@@ -193,6 +205,10 @@ public partial class App : Application
         else if (startupArgs.Contains("--clipboard", StringComparer.OrdinalIgnoreCase))
         {
             ShowClipboardWindow();
+        }
+        else if (startupArgs.Contains("--lan", StringComparer.OrdinalIgnoreCase))
+        {
+            ShowLanTransferWindow();
         }
         else
         {
@@ -259,12 +275,11 @@ public partial class App : Application
                 case HotkeyAction.Clipboard:
                     ShowClipboardWindow();
                     break;
+                case HotkeyAction.LanTransfer:
+                    ShowLanTransferWindow();
+                    break;
                 case HotkeyAction.Settings:
                     ShowSettingsWindow();
-                    break;
-                case HotkeyAction.LanTransfer:
-                    ShowSettingsWindow();
-                    _settingsWindow?.ShowFeedback("局域网传输模块将在下一阶段接入", FeedbackTone.Normal);
                     break;
             }
         });
@@ -306,6 +321,24 @@ public partial class App : Application
         _clipboardWindow.PrepareAndFocusSearch();
     }
 
+    private void ShowLanTransferWindow()
+    {
+        if (_lanTransferViewModel is null) return;
+
+        _lanTransferWindow ??= new LanTransferWindow(
+            _lanTransferViewModel,
+            notice => Dispatcher.UIThread.Post(() =>
+            {
+                if (_settingsWindow is { IsVisible: true })
+                {
+                    _settingsWindow.ShowFeedback(notice, FeedbackTone.Normal);
+                }
+            }));
+
+        ActivateToolWindow(_lanTransferWindow);
+        _ = _lanTransferWindow.PrepareAndStartAsync();
+    }
+
     private void ShowOcrResultWindow(string recognizedText)
     {
         if (_clipboardService is null) return;
@@ -336,6 +369,8 @@ public partial class App : Application
     private void OnDesktopExit(object? sender, ControlledApplicationLifetimeExitEventArgs e)
     {
         _screenshotCoordinator?.ForceCloseActive();
+        _lanTransferWindow?.ForceClose();
+        try { _lanTransferServer?.StopAsync().GetAwaiter().GetResult(); } catch { }
         _clipboardWindow?.ForceClose();
         _translationWindow?.ForceClose();
         _settingsWindow?.ForceClose();

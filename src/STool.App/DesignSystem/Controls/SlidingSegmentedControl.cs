@@ -48,7 +48,7 @@ public sealed class SlidingSegmentedControl : Border
 
     public SlidingSegmentedControl()
     {
-        CornerRadius = new CornerRadius(8);
+        CornerRadius = new CornerRadius(6);
         Padding = new Thickness(2);
         Height = 28;
 

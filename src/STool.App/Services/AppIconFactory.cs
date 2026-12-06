@@ -99,8 +99,8 @@ public static class AppIconFactory
             var borderPen = new Pen(new SolidColorBrush(Color.FromArgb(36, 24, 24, 29)), 1.0);
             ctx.DrawRectangle(tileBg, borderPen, new RoundedRect(new Rect(3.0, 2.0, 58.0, 58.0), 13.5, 13.5));
 
-            // Optically centered S (-2.2, -0.8) + baseline-grounded Apple Blue dot
-            using (ctx.PushTransform(Matrix.CreateTranslation(-2.2, -0.8)))
+            // Optical center-of-mass balance (-0.5, -0.8) + hanging baseline-grounded Apple Blue dot
+            using (ctx.PushTransform(Matrix.CreateTranslation(-0.5, -0.8)))
             {
                 var sPen = new Pen(
                     new SolidColorBrush(Color.Parse("#18181D")),
@@ -111,7 +111,7 @@ public static class AppIconFactory
             }
 
             var blueDot = new SolidColorBrush(Color.Parse("#0066CC"));
-            ctx.DrawEllipse(blueDot, null, new Point(47.6, 46.9), 4.0, 4.0);
+            ctx.DrawEllipse(blueDot, null, new Point(49.3, 46.9), 4.0, 4.0);
         }
 
         return rtb;
@@ -128,7 +128,7 @@ public static class AppIconFactory
             var inkColor = isLightTaskbar ? Color.Parse("#18181D") : Colors.White;
             var dotColor = isLightTaskbar ? Color.Parse("#0066CC") : Color.Parse("#2E90FA");
 
-            using (ctx.PushTransform(Matrix.CreateTranslation(-0.8, 0)))
+            using (ctx.PushTransform(Matrix.CreateTranslation(-0.2, 0)))
             {
                 var sPen = new Pen(
                     new SolidColorBrush(inkColor),
@@ -138,7 +138,7 @@ public static class AppIconFactory
                 ctx.DrawGeometry(null, sPen, TraySGeometry);
             }
 
-            ctx.DrawEllipse(new SolidColorBrush(dotColor), null, new Point(19.6, 19.2), 1.85, 1.85);
+            ctx.DrawEllipse(new SolidColorBrush(dotColor), null, new Point(20.1, 19.1), 1.85, 1.85);
         }
 
         return rtb;

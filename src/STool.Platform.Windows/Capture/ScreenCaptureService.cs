@@ -1,3 +1,5 @@
+using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using STool.Platform.Windows.Clipboard;
 using Windows.Win32;
@@ -164,15 +166,9 @@ public sealed class ScreenCaptureService : IDisposable
                     throw new InvalidOperationException($"屏幕抓帧失败（Win32={Marshal.GetLastWin32Error()}）。");
                 }
 
-                var byteLen = vWidth * vHeight * 4;
-                var copy = new byte[byteLen];
-                Marshal.Copy((nint)_cachedBits, copy, 0, byteLen);
-
-                // Ensure alpha byte is 255 for clean Avalonia WriteableBitmap rendering.
-                for (var i = 3; i < copy.Length; i += 4)
-                {
-                    copy[i] = 255;
-                }
+                var pixelCount = vWidth * vHeight;
+                var copy = new byte[pixelCount * 4];
+                CopyWithOpaqueAlpha((uint*)_cachedBits, copy, pixelCount);
 
                 return new CapturedDesktopFrame(copy, vWidth, vHeight, vLeft, vTop);
             }
@@ -233,6 +229,33 @@ public sealed class ScreenCaptureService : IDisposable
             _cachedBits = null;
             _cachedWidth = 0;
             _cachedHeight = 0;
+        }
+    }
+
+    private static unsafe void CopyWithOpaqueAlpha(uint* src, byte[] destination, int pixelCount)
+    {
+        const uint alphaMask = 0xFF000000u;
+        fixed (byte* dstBytes = destination)
+        {
+            var dst = (uint*)dstBytes;
+            var i = 0;
+
+            if (Vector.IsHardwareAccelerated)
+            {
+                var vecLen = Vector<uint>.Count;
+                var maskVec = new Vector<uint>(alphaMask);
+                var limit = pixelCount - vecLen;
+                for (; i <= limit; i += vecLen)
+                {
+                    var v = Unsafe.ReadUnaligned<Vector<uint>>(src + i);
+                    Unsafe.WriteUnaligned(dst + i, v | maskVec);
+                }
+            }
+
+            for (; i < pixelCount; i++)
+            {
+                dst[i] = src[i] | alphaMask;
+            }
         }
     }
 

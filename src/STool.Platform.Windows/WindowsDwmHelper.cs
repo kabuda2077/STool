@@ -44,5 +44,12 @@ public static class WindowsDwmHelper
             DWMWINDOWATTRIBUTE.DWMWA_BORDER_COLOR,
             &borderColor,
             sizeof(uint));
+
+        var disableTransitions = 1;
+        _ = PInvoke.DwmSetWindowAttribute(
+            nativeHwnd,
+            DWMWINDOWATTRIBUTE.DWMWA_TRANSITIONS_FORCEDISABLED,
+            &disableTransitions,
+            sizeof(int));
     }
 }

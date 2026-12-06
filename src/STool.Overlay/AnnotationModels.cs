@@ -278,13 +278,20 @@ public static class AnnotationRenderer
             new PixelSize(width, height),
             new Vector(96, 96),
             Avalonia.Platform.PixelFormat.Bgra8888,
-            Avalonia.Platform.AlphaFormat.Premul);
+            Avalonia.Platform.AlphaFormat.Opaque);
 
         using var fb = bmp.Lock();
         var srcStride = width * 4;
-        for (var y = 0; y < height; y++)
+        if (fb.RowBytes == srcStride)
         {
-            System.Runtime.InteropServices.Marshal.Copy(bgra, y * srcStride, fb.Address + y * fb.RowBytes, srcStride);
+            System.Runtime.InteropServices.Marshal.Copy(bgra, 0, fb.Address, srcStride * height);
+        }
+        else
+        {
+            for (var y = 0; y < height; y++)
+            {
+                System.Runtime.InteropServices.Marshal.Copy(bgra, y * srcStride, fb.Address + y * fb.RowBytes, srcStride);
+            }
         }
 
         return bmp;

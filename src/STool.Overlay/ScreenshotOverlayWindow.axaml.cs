@@ -85,7 +85,17 @@ public partial class ScreenshotOverlayWindow : Window
         CaptureCanvas.CommittedAnnotations = _history.Items;
         CaptureCanvas.ShowMagnifier = true;
 
+        // Pre-configure position, logical dimensions, and DWM attributes BEFORE Show()
+        // to eliminate post-show resize jumps, DWM fade/zoom transitions, and black-frame flash.
+        var initialScale = ResolveInitialScale(frame.VirtualLeft, frame.VirtualTop);
+        ApplyFrameLayout(frame, initialScale);
+        Cursor = new Cursor(StandardCursorType.Cross);
         Position = new PixelPoint(frame.VirtualLeft, frame.VirtualTop);
+        if (TryGetPlatformHandle() is { Handle: var preShowHwnd } && preShowHwnd != 0)
+        {
+            WindowsDwmHelper.DisableNativeFrame(preShowHwnd);
+        }
+
         BuildColorDots();
         UpdateToolbarVisuals();
 
@@ -103,20 +113,36 @@ public partial class ScreenshotOverlayWindow : Window
 
     private double CurrentScale => Math.Max(0.25, RenderScaling);
 
+    private double ResolveInitialScale(int virtualLeft, int virtualTop)
+    {
+        var screen = Screens.ScreenFromPoint(new PixelPoint(virtualLeft, virtualTop)) ?? Screens.Primary;
+        var scaling = screen?.Scaling ?? RenderScaling;
+        return Math.Max(0.25, scaling);
+    }
+
+    private void ApplyFrameLayout(CapturedDesktopFrame frame, double scale)
+    {
+        var logicalW = frame.Width / scale;
+        var logicalH = frame.Height / scale;
+        Width = logicalW;
+        Height = logicalH;
+        CaptureCanvas.Width = logicalW;
+        CaptureCanvas.Height = logicalH;
+        CaptureCanvas.PixelScale = scale;
+    }
+
     private void OnOverlayOpened(object? sender, EventArgs e)
     {
         if (_frame is null) return;
 
         var scale = CurrentScale;
-        Width = _frame.Width / scale;
-        Height = _frame.Height / scale;
-        CaptureCanvas.Width = Width;
-        CaptureCanvas.Height = Height;
-        CaptureCanvas.PixelScale = scale;
-        Cursor = new Cursor(StandardCursorType.Cross);
-        CaptureCanvas.InvalidateVisual();
+        if (Math.Abs(scale - CaptureCanvas.PixelScale) > 0.001)
+        {
+            ApplyFrameLayout(_frame, scale);
+            CaptureCanvas.InvalidateVisual();
+        }
 
-        // Acquire foreground activation cleanly + disable Win11 DWM frame + install global WH_KEYBOARD_LL Esc fallback.
+        // Acquire foreground activation cleanly + ensure Win11 DWM frame disabled + install global WH_KEYBOARD_LL Esc fallback.
         if (TryGetPlatformHandle() is { Handle: var hwnd } && hwnd != 0)
         {
             WindowsDwmHelper.DisableNativeFrame(hwnd);

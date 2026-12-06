@@ -111,7 +111,7 @@ public static class AppIconFactory
             }
 
             var blueDot = new SolidColorBrush(Color.Parse("#0066CC"));
-            ctx.DrawEllipse(blueDot, null, new Point(49.3, 46.9), 4.0, 4.0);
+            ctx.DrawEllipse(blueDot, null, new Point(49.3, 45.7), 4.0, 4.0);
         }
 
         return rtb;
@@ -138,7 +138,7 @@ public static class AppIconFactory
                 ctx.DrawGeometry(null, sPen, TraySGeometry);
             }
 
-            ctx.DrawEllipse(new SolidColorBrush(dotColor), null, new Point(20.1, 19.1), 1.85, 1.85);
+            ctx.DrawEllipse(new SolidColorBrush(dotColor), null, new Point(20.1, 18.6), 1.85, 1.85);
         }
 
         return rtb;

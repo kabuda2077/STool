@@ -7,7 +7,7 @@ using Microsoft.Win32;
 namespace STool.App.Services;
 
 /// <summary>
-/// Renders STool v2's geometric "S." app icon (white porcelain tile matching STool.ico)
+/// Renders STool v2's geometric "S." app icon (white ceramic tile matching STool.ico)
 /// and borderless Windows taskbar theme-adaptive system tray icon.
 /// </summary>
 public static class AppIconFactory
@@ -26,7 +26,7 @@ public static class AppIconFactory
     private static readonly Geometry TraySGeometry = Geometry.Parse(TraySGeometryPath);
 
     /// <summary>
-    /// Creates the white-porcelain tile "S." icon used by STool windows and Alt+Tab.
+    /// Creates the white-ceramic tile "S." icon used by STool windows and Alt+Tab.
     /// </summary>
     public static WindowIcon CreateAppIcon()
     {
@@ -75,6 +75,17 @@ public static class AppIconFactory
 
         using (ctx.PushTransform(Matrix.CreateScale(scale, scale)))
         {
+            // Subtle bottom ceramic lift shadow
+            ctx.DrawRectangle(
+                new SolidColorBrush(Color.FromArgb(14, 24, 24, 29)),
+                null,
+                new RoundedRect(new Rect(2.6, 3.4, 58.8, 58.8), 14.0, 14.0));
+            ctx.DrawRectangle(
+                new SolidColorBrush(Color.FromArgb(20, 24, 24, 29)),
+                null,
+                new RoundedRect(new Rect(3.0, 2.7, 58.0, 58.0), 13.6, 13.6));
+
+            // White ceramic tile with whisper-thin 1px hairline border
             var tileBg = new LinearGradientBrush
             {
                 StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
@@ -82,21 +93,25 @@ public static class AppIconFactory
                 GradientStops =
                 [
                     new GradientStop(Color.Parse("#FFFFFF"), 0),
-                    new GradientStop(Color.Parse("#F2F3F7"), 1)
+                    new GradientStop(Color.Parse("#F0F1F5"), 1)
                 ]
             };
-            var borderPen = new Pen(new SolidColorBrush(Color.Parse("#D6D8E2")), 1.5);
-            ctx.DrawRectangle(tileBg, borderPen, new RoundedRect(new Rect(2, 2, 60, 60), 14, 14));
+            var borderPen = new Pen(new SolidColorBrush(Color.FromArgb(36, 24, 24, 29)), 1.0);
+            ctx.DrawRectangle(tileBg, borderPen, new RoundedRect(new Rect(3.0, 2.0, 58.0, 58.0), 13.5, 13.5));
 
-            var sPen = new Pen(
-                new SolidColorBrush(Color.Parse("#18181D")),
-                6.5,
-                lineCap: PenLineCap.Round,
-                lineJoin: PenLineJoin.Round);
-            ctx.DrawGeometry(null, sPen, AppSGeometry);
+            // Optically centered S (-2.2, -0.8) + baseline-grounded Apple Blue dot
+            using (ctx.PushTransform(Matrix.CreateTranslation(-2.2, -0.8)))
+            {
+                var sPen = new Pen(
+                    new SolidColorBrush(Color.Parse("#18181D")),
+                    6.5,
+                    lineCap: PenLineCap.Round,
+                    lineJoin: PenLineJoin.Round);
+                ctx.DrawGeometry(null, sPen, AppSGeometry);
+            }
 
             var blueDot = new SolidColorBrush(Color.Parse("#0066CC"));
-            ctx.DrawEllipse(blueDot, null, new Point(49.8, 46.5), 4.0, 4.0);
+            ctx.DrawEllipse(blueDot, null, new Point(47.6, 46.9), 4.0, 4.0);
         }
 
         return rtb;
@@ -113,14 +128,17 @@ public static class AppIconFactory
             var inkColor = isLightTaskbar ? Color.Parse("#18181D") : Colors.White;
             var dotColor = isLightTaskbar ? Color.Parse("#0066CC") : Color.Parse("#2E90FA");
 
-            var sPen = new Pen(
-                new SolidColorBrush(inkColor),
-                2.8,
-                lineCap: PenLineCap.Round,
-                lineJoin: PenLineJoin.Round);
-            ctx.DrawGeometry(null, sPen, TraySGeometry);
+            using (ctx.PushTransform(Matrix.CreateTranslation(-0.8, 0)))
+            {
+                var sPen = new Pen(
+                    new SolidColorBrush(inkColor),
+                    2.8,
+                    lineCap: PenLineCap.Round,
+                    lineJoin: PenLineJoin.Round);
+                ctx.DrawGeometry(null, sPen, TraySGeometry);
+            }
 
-            ctx.DrawEllipse(new SolidColorBrush(dotColor), null, new Point(20.2, 18.8), 1.9, 1.9);
+            ctx.DrawEllipse(new SolidColorBrush(dotColor), null, new Point(19.6, 19.2), 1.85, 1.85);
         }
 
         return rtb;

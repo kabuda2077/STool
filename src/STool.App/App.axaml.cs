@@ -256,12 +256,19 @@ public partial class App : Application
 
         _trayIcon = new TrayIcon
         {
-            Icon = AppIconFactory.CreateAppIcon(),
+            Icon = AppIconFactory.CreateTrayIcon(),
             ToolTipText = "STool",
             Menu = menu,
             IsVisible = isVisible
         };
         _trayIcon.Clicked += (_, _) => ShowSettingsWindow();
+        ActualThemeVariantChanged += (_, _) =>
+        {
+            if (_trayIcon is not null)
+            {
+                _trayIcon.Icon = AppIconFactory.CreateTrayIcon();
+            }
+        };
 
         var icons = new TrayIcons { _trayIcon };
         TrayIcon.SetIcons(this, icons);

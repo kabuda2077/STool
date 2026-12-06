@@ -636,11 +636,16 @@ public partial class ScreenshotOverlayWindow : Window
 
         try
         {
-            var cropped = _frame.CropBgra(sel);
-            var (scaledBgra, sw, sh) = CapturedDesktopFrame.DownscaleIfNeeded(cropped, sel.Width, sel.Height, 1920);
-            var png = CapturedDesktopFrame.EncodeBgraToPng(scaledBgra, sw, sh);
+            var token = _asyncTaskCts.Token;
+            var (cropped, encodedForVision) = await Task.Run(() =>
+            {
+                var crop = _frame.CropBgra(sel);
+                var (scaledBgra, sw, sh) = CapturedDesktopFrame.DownscaleIfNeeded(crop, sel.Width, sel.Height, 1920);
+                var encoded = CapturedDesktopFrame.EncodeBgraToJpegOrPng(scaledBgra, sw, sh, quality: 0.88f);
+                return (crop, encoded);
+            }, token);
 
-            var result = await _callbacks.RunOcrAsync(cropped, sel.Width, sel.Height, png, _asyncTaskCts.Token);
+            var result = await _callbacks.RunOcrAsync(cropped, sel.Width, sel.Height, encodedForVision, token);
             if (_isClosing) return;
 
             if (result.Success)

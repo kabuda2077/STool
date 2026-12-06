@@ -1,6 +1,8 @@
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
+using STool.App.Services;
 using STool.Core.Clipboard;
 
 namespace STool.App.ViewModels;
@@ -10,22 +12,25 @@ public sealed partial class ClipboardItemViewModel : ObservableObject
     private static readonly IBrush StarFilledBrush = new SolidColorBrush(Color.Parse("#D97706"));
     private static readonly IBrush StarMutedBrush = new SolidColorBrush(Color.Parse("#787886"));
 
-    public ClipboardItemViewModel(ClipboardRecord record, string? fullImagePath)
+    public ClipboardItemViewModel(
+        ClipboardRecord record,
+        string? fullImagePath,
+        ClipboardThumbnailCache? thumbnailCache = null,
+        CancellationToken thumbnailLoadToken = default)
     {
         Record = record;
         FullImagePath = fullImagePath;
         _isFavorite = record.IsFavorite;
 
-        if (record.Kind == ClipboardItemKind.Image && !string.IsNullOrEmpty(fullImagePath) && File.Exists(fullImagePath))
+        if (record.Kind == ClipboardItemKind.Image && !string.IsNullOrEmpty(fullImagePath))
         {
-            try
+            if (thumbnailCache is not null && thumbnailCache.TryGet(fullImagePath, out var cached))
             {
-                using var fs = File.OpenRead(fullImagePath);
-                Thumbnail = Bitmap.DecodeToWidth(fs, 120);
+                _thumbnail = cached;
             }
-            catch
+            else if (thumbnailCache is not null)
             {
-                // Ignore unreadable thumbnail.
+                _ = LoadThumbnailAsync(thumbnailCache, fullImagePath, thumbnailLoadToken);
             }
         }
     }
@@ -34,7 +39,28 @@ public sealed partial class ClipboardItemViewModel : ObservableObject
     public long Id => Record.Id;
     public ClipboardItemKind Kind => Record.Kind;
     public string? FullImagePath { get; }
-    public Bitmap? Thumbnail { get; }
+
+    [ObservableProperty] private Bitmap? _thumbnail;
+
+    private async Task LoadThumbnailAsync(
+        ClipboardThumbnailCache cache,
+        string path,
+        CancellationToken cancellationToken)
+    {
+        var bmp = await cache.GetOrLoadAsync(path, cancellationToken).ConfigureAwait(false);
+        if (bmp is null || cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!cancellationToken.IsCancellationRequested)
+            {
+                Thumbnail = bmp;
+            }
+        });
+    }
 
     public bool IsText => Kind == ClipboardItemKind.Text;
     public bool IsImage => Kind == ClipboardItemKind.Image;

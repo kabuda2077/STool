@@ -27,7 +27,7 @@ public sealed class OcrService
         byte[] bgraPixels,
         int width,
         int height,
-        byte[] encodedPngBytes,
+        byte[] encodedImageBytes,
         CancellationToken cancellationToken = default)
     {
         var cfg = _configStore.Current;
@@ -62,8 +62,8 @@ public sealed class OcrService
             profile.BaseUrl,
             secret.Value,
             profile.VisionModel,
-            encodedPngBytes,
-            "image/png",
+            encodedImageBytes,
+            DetectImageMimeType(encodedImageBytes),
             cancellationToken);
 
         if (aiResult.Success || !cfg.RecognitionTranslation.FallbackToLocalOcr)
@@ -84,6 +84,23 @@ public sealed class OcrService
         }
 
         return cfg.AiConnections.FirstOrDefault(c => !string.IsNullOrWhiteSpace(c.VisionModel));
+    }
+
+    public static string DetectImageMimeType(ReadOnlySpan<byte> bytes)
+    {
+        if (bytes.Length >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF)
+        {
+            return "image/jpeg";
+        }
+
+        if (bytes.Length >= 12 &&
+            bytes[0] == (byte)'R' && bytes[1] == (byte)'I' && bytes[2] == (byte)'F' && bytes[3] == (byte)'F' &&
+            bytes[8] == (byte)'W' && bytes[9] == (byte)'E' && bytes[10] == (byte)'B' && bytes[11] == (byte)'P')
+        {
+            return "image/webp";
+        }
+
+        return "image/png";
     }
 }
 

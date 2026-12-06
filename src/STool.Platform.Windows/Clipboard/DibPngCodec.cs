@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Runtime.InteropServices.WindowsRuntime;
+using Windows.Foundation;
 using Windows.Graphics.Imaging;
 using Windows.Storage.Streams;
 
@@ -57,6 +58,49 @@ internal static class DibPngCodec
             }
 
             dibBytes = dib;
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public static bool TryEncodeBgraToJpeg(byte[] bgra, int width, int height, out byte[] jpegBytes, float quality = 0.88f)
+    {
+        jpegBytes = [];
+        if (width <= 0 || height <= 0 || bgra.Length < width * height * 4) return false;
+
+        try
+        {
+            using var ras = new InMemoryRandomAccessStream();
+            var props = new BitmapPropertySet
+            {
+                ["ImageQuality"] = new BitmapTypedValue(Math.Clamp(quality, 0.1f, 1.0f), PropertyType.Single)
+            };
+
+            var encoder = BitmapEncoder.CreateAsync(BitmapEncoder.JpegEncoderId, ras, props)
+                .AsTask().GetAwaiter().GetResult();
+            encoder.SetPixelData(
+                BitmapPixelFormat.Bgra8,
+                BitmapAlphaMode.Ignore,
+                (uint)width,
+                (uint)height,
+                96,
+                96,
+                bgra);
+            encoder.FlushAsync().AsTask().GetAwaiter().GetResult();
+
+            var size = (int)ras.Size;
+            if (size <= 0) return false;
+
+            ras.Seek(0);
+            var output = new byte[size];
+            var readBuf = ras.ReadAsync(output.AsBuffer(), (uint)size, InputStreamOptions.None)
+                .AsTask().GetAwaiter().GetResult();
+            if (readBuf.Length == 0) return false;
+
+            jpegBytes = readBuf.Length == (uint)size ? output : output[..(int)readBuf.Length];
             return true;
         }
         catch

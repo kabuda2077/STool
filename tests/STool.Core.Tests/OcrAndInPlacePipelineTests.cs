@@ -117,6 +117,58 @@ public sealed class OcrAndInPlacePipelineTests : IDisposable
         Assert.Empty(result.Blocks);
     }
 
+    [Fact]
+    public async Task OcrService_AiVision_DetectsJpegMimeTypeFromEncodedBytes()
+    {
+        var paths = new PortablePaths(_tempRoot);
+        var logger = new DiagnosticLogger(paths);
+        var protector = new PortableSecretProtector(paths);
+        var store = new ConfigStore(paths);
+
+        var cfg = AppConfig.CreateDefault();
+        cfg.RecognitionTranslation.OcrEngine = OcrEngineKind.AiVision;
+        cfg.RecognitionTranslation.FallbackToLocalOcr = false;
+        cfg.AiConnections.Add(new AiConnectionProfile
+        {
+            Id = "vision1",
+            Name = "VisionAI",
+            BaseUrl = "https://api.example.com/v1",
+            EncryptedApiKey = protector.Protect("sk-valid-key"),
+            VisionModel = "qwen-vl-ocr"
+        });
+        cfg.RecognitionTranslation.OcrConnectionId = "vision1";
+        store.Save(cfg);
+
+        string? capturedBody = null;
+        using var http = new HttpClient(new StubHandler(async (req, ct) =>
+        {
+            capturedBody = await req.Content!.ReadAsStringAsync(ct);
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(
+                    """{"choices":[{"message":{"content":"识别成功"}}]}""",
+                    Encoding.UTF8,
+                    "application/json")
+            };
+        }));
+
+        using var aiVision = new AiVisionOcrClient(logger, http);
+        var service = new OcrService(
+            store,
+            protector,
+            new StubLocalOcr(OcrResult.Fail(OcrErrorKind.NoTextDetected, "unused")),
+            aiVision);
+
+        var fakeJpeg = new byte[] { 0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10 };
+        var result = await service.RecognizeAsync(new byte[16], 2, 2, fakeJpeg);
+
+        Assert.True(result.Success);
+        Assert.Equal("识别成功", result.FullText);
+        Assert.NotNull(capturedBody);
+        Assert.Contains("data:image/jpeg;base64,", capturedBody, StringComparison.Ordinal);
+        Assert.Equal("image/png", OcrService.DetectImageMimeType([0x89, 0x50, 0x4E, 0x47]));
+    }
+
     public void Dispose()
     {
         try

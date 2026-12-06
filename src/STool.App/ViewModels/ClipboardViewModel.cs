@@ -3,17 +3,20 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using STool.App.DesignSystem.Controls;
+using STool.App.Services;
 using STool.Core.Clipboard;
 using STool.Core.Configuration;
 using STool.Platform.Windows.Clipboard;
 
 namespace STool.App.ViewModels;
 
-public sealed partial class ClipboardViewModel : ObservableObject
+public sealed partial class ClipboardViewModel : ObservableObject, IDisposable
 {
     private readonly ClipboardRepository _repository;
     private readonly WindowsClipboardService _clipboardService;
     private readonly ConfigStore _configStore;
+    private readonly ClipboardThumbnailCache _thumbnailCache;
+    private CancellationTokenSource? _refreshCts;
 
     public event Action<string, FeedbackTone>? FeedbackRequested;
     public event Action? CloseWindowRequested;
@@ -22,11 +25,13 @@ public sealed partial class ClipboardViewModel : ObservableObject
     public ClipboardViewModel(
         ClipboardRepository repository,
         WindowsClipboardService clipboardService,
-        ConfigStore configStore)
+        ConfigStore configStore,
+        ClipboardThumbnailCache thumbnailCache)
     {
         _repository = repository;
         _clipboardService = clipboardService;
         _configStore = configStore;
+        _thumbnailCache = thumbnailCache;
 
         FilterTabs = ["全部", "文本", "图片", "文件", "收藏"];
         _isRecordingPaused = !_configStore.Current.Clipboard.Enabled;
@@ -87,6 +92,11 @@ public sealed partial class ClipboardViewModel : ObservableObject
 
     public void RefreshList()
     {
+        _refreshCts?.Cancel();
+        _refreshCts?.Dispose();
+        _refreshCts = new CancellationTokenSource();
+        var loadToken = _refreshCts.Token;
+
         OnPropertyChanged(nameof(IsCorrupted));
         OnPropertyChanged(nameof(CorruptionMessage));
 
@@ -107,7 +117,7 @@ public sealed partial class ClipboardViewModel : ObservableObject
         foreach (var rec in records)
         {
             var imgPath = rec.Kind == ClipboardItemKind.Image ? _repository.GetFullImagePath(rec) : null;
-            Items.Add(new ClipboardItemViewModel(rec, imgPath));
+            Items.Add(new ClipboardItemViewModel(rec, imgPath, _thumbnailCache, loadToken));
         }
 
         SelectedItem = prevSelectedId.HasValue
@@ -184,6 +194,7 @@ public sealed partial class ClipboardViewModel : ObservableObject
     {
         if (_repository.Delete(item.Id))
         {
+            _thumbnailCache.Remove(item.FullImagePath);
             Items.Remove(item);
             TotalCount = _repository.GetTotalCount();
             NotifyEmptyStates();
@@ -206,6 +217,7 @@ public sealed partial class ClipboardViewModel : ObservableObject
     private void ClearNonFavorites()
     {
         var removed = _repository.ClearNonFavorites();
+        _thumbnailCache.PruneMissingFiles();
         RefreshList();
         FeedbackRequested?.Invoke(
             removed > 0 ? $"已清空 {removed} 条记录（已保留收藏）" : "没有可清空的非收藏记录",
@@ -228,5 +240,12 @@ public sealed partial class ClipboardViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowEmptyState));
         OnPropertyChanged(nameof(ShowClearFilterButton));
         OnPropertyChanged(nameof(EmptyStateText));
+    }
+
+    public void Dispose()
+    {
+        _refreshCts?.Cancel();
+        _refreshCts?.Dispose();
+        _refreshCts = null;
     }
 }

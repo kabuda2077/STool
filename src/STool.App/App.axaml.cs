@@ -93,6 +93,7 @@ public partial class App : Application
         collection.AddSingleton<InPlaceTranslationPipeline>();
         collection.AddSingleton<ScreenCaptureService>();
         collection.AddSingleton<ClipboardRepository>();
+        collection.AddSingleton<ClipboardThumbnailCache>();
         collection.AddSingleton<LanTransferServer>();
         collection.AddSingleton<GlobalHotkeyService>();
 
@@ -200,7 +201,8 @@ public partial class App : Application
         _clipboardViewModel = new ClipboardViewModel(
             clipboardRepo,
             _clipboardService,
-            configStore);
+            configStore,
+            _services.GetRequiredService<ClipboardThumbnailCache>());
 
         _lanTransferViewModel = new LanTransferViewModel(
             _lanTransferServer,
@@ -389,6 +391,7 @@ public partial class App : Application
         _lanTransferWindow?.ForceClose();
         try { _lanTransferServer?.StopAsync().GetAwaiter().GetResult(); } catch { }
         _clipboardWindow?.ForceClose();
+        _clipboardViewModel?.Dispose();
         _translationWindow?.ForceClose();
         _settingsWindow?.ForceClose();
         _trayIcon?.Dispose();

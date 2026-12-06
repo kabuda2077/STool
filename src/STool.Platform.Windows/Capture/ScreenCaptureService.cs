@@ -72,6 +72,16 @@ public sealed class CapturedDesktopFrame
         return DibPngCodec.EncodeRgbaToPng(rgba, width, height);
     }
 
+    public static byte[] EncodeBgraToJpegOrPng(byte[] bgra, int width, int height, float quality = 0.88f)
+    {
+        if (DibPngCodec.TryEncodeBgraToJpeg(bgra, width, height, out var jpeg, quality))
+        {
+            return jpeg;
+        }
+
+        return EncodeBgraToPng(bgra, width, height);
+    }
+
     public static (byte[] Bgra, int Width, int Height) DownscaleIfNeeded(byte[] bgra, int width, int height, int maxEdge = 1920)
     {
         if (width <= maxEdge && height <= maxEdge)

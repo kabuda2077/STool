@@ -17,7 +17,8 @@
                    VerticalAlignment="Center"
                    FontWeight="Normal"
                    FontSize="12.5" />
-        <controls:LucideIcon Grid.Column="1"
+        <controls:LucideIcon x:Name="ChevronIcon"
+                             Grid.Column="1"
                              Data="{StaticResource IconChevronDown}"
                              IconSize="13"
                              StrokeWidth="1.65"
@@ -30,22 +31,26 @@
     <Popup x:Name="DropPopup"
            PlacementTarget="{Binding ElementName=TriggerButton}"
            Placement="BottomEdgeAlignedLeft"
-           VerticalOffset="4"
+           HorizontalOffset="-16"
+           VerticalOffset="-2"
            IsLightDismissEnabled="True"
            WindowManagerAddShadowHint="False">
-      <Border MinWidth="{Binding Bounds.Width, ElementName=TriggerButton}"
-              MaxWidth="340"
-              MaxHeight="240"
-              Background="{StaticResource BgSurfaceBrush}"
-              BorderBrush="{StaticResource BorderBrushDefault}"
-              BorderThickness="1"
-              CornerRadius="10"
-              Padding="4"
-              BoxShadow="0 8 24 0 #1A18181D">
-        <ScrollViewer HorizontalScrollBarVisibility="Disabled"
-                      VerticalScrollBarVisibility="Auto">
-          <StackPanel x:Name="OptionsPanel" Spacing="2" />
-        </ScrollViewer>
+      <!-- Transparent shadow host prevents Popup window edge from clipping BoxShadow -->
+      <Border Padding="16,6,16,24" Background="Transparent">
+        <Border MinWidth="{Binding Bounds.Width, ElementName=TriggerButton}"
+                MaxWidth="340"
+                MaxHeight="240"
+                Background="{StaticResource BgSurfaceBrush}"
+                BorderBrush="{StaticResource BorderBrushDefault}"
+                BorderThickness="1"
+                CornerRadius="10"
+                Padding="3"
+                BoxShadow="0 8 20 0 #1A18181D">
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                        VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="OptionsPanel" Spacing="2" />
+          </ScrollViewer>
+        </Border>
       </Border>
     </Popup>
   </Grid>

@@ -13,13 +13,13 @@
                Fill="{Binding DotBrush, ElementName=StateRoot}" />
       <TextBlock Text="{Binding Title, ElementName=StateRoot}"
                  FontSize="13"
-                 FontWeight="Bold"
+                 FontWeight="Normal"
                  Foreground="{StaticResource TextPrimaryBrush}" />
     </StackPanel>
     <TextBlock Text="{Binding Description, ElementName=StateRoot}"
                FontSize="12"
                FontWeight="Normal"
-               Foreground="{StaticResource TextMutedBrush}"
+               Foreground="{StaticResource TextSecondaryBrush}"
                TextAlignment="Center"
                TextWrapping="Wrap" />
     <ContentPresenter Content="{Binding ActionsContent, ElementName=StateRoot}"

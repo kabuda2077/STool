@@ -21,18 +21,18 @@
       <controls:AppWindowChrome x:Name="WindowChrome"
                                 Grid.Row="0"
                                 BarHeight="44"
-                                LeftPadding="12,0,0,0"
+                                LeftPadding="8,0,0,0"
                                 ShowPinButton="True"
                                 ShowMaximizeButton="True">
         <controls:AppWindowChrome.StatusBadgeContent>
           <Border Height="22"
                   Padding="8,0"
-                  CornerRadius="11"
+                  CornerRadius="6"
                   Background="{StaticResource WarningSoftBrush}"
                   IsVisible="{Binding IsRecordingPaused}">
             <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-              <Ellipse Width="6" Height="6" Fill="{StaticResource WarningBrush}" />
-              <TextBlock Text="已暂停" FontSize="11.5" Foreground="{StaticResource WarningBrush}" />
+              <Ellipse Width="6" Height="6" Fill="{StaticResource WarningBrush}" VerticalAlignment="Center" />
+              <TextBlock Text="已暂停" FontSize="11.5" Foreground="{StaticResource WarningBrush}" VerticalAlignment="Center" />
             </StackPanel>
           </Border>
         </controls:AppWindowChrome.StatusBadgeContent>
@@ -42,7 +42,7 @@
       <Grid Grid.Row="1" Margin="8,0,8,8">
         <TextBox x:Name="SearchBox"
                  Height="32"
-                 Padding="32,0,28,0"
+                 Padding="32,0,32,0"
                  Watermark="搜索文本、文件路径或来源应用…"
                  Text="{Binding SearchText, Mode=TwoWay}" />
         <controls:LucideIcon Data="{StaticResource IconSearch}"
@@ -56,6 +56,7 @@
         <Button Classes="icon-btn"
                 Width="24"
                 Height="24"
+                CornerRadius="4"
                 HorizontalAlignment="Right"
                 VerticalAlignment="Center"
                 Margin="0,0,4,0"
@@ -63,8 +64,7 @@
                 Command="{Binding ClearSearchCommand}">
           <controls:LucideIcon Data="{StaticResource IconXSmall}"
                                IconSize="12"
-                               StrokeWidth="1.7"
-                               Foreground="{StaticResource TextMutedBrush}" />
+                               StrokeWidth="1.7" />
         </Button>
       </Grid>
 
@@ -117,29 +117,53 @@
                   <Setter Property="Padding" Value="0" />
                   <Setter Property="Margin" Value="0,0,0,2" />
                   <Setter Property="Background" Value="Transparent" />
-                  <Setter Property="CornerRadius" Value="10" />
+                  <Setter Property="BorderThickness" Value="1" />
+                  <Setter Property="BorderBrush" Value="Transparent" />
+                  <Setter Property="CornerRadius" Value="6" />
                 </Style>
                 <Style Selector="ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
                   <Setter Property="Background" Value="Transparent" />
-                  <Setter Property="CornerRadius" Value="10" />
+                  <Setter Property="BorderThickness" Value="1" />
+                  <Setter Property="BorderBrush" Value="Transparent" />
+                  <Setter Property="CornerRadius" Value="6" />
                 </Style>
                 <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
                   <Setter Property="Background" Value="{StaticResource BgSubtleBrush}" />
+                  <Setter Property="BorderBrush" Value="Transparent" />
+                </Style>
+                <Style Selector="ListBoxItem:pressed /template/ ContentPresenter#PART_ContentPresenter">
+                  <Setter Property="Background" Value="{StaticResource BgControlBrush}" />
+                  <Setter Property="BorderBrush" Value="Transparent" />
                 </Style>
                 <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
                   <Setter Property="Background" Value="{StaticResource AccentSoftBrush}" />
+                  <Setter Property="BorderBrush" Value="{StaticResource AccentSoftBorderBrush}" />
                 </Style>
-                <!-- Reveal delete & unstarred star cleanly on row hover with zero horizontal shift -->
+                <Style Selector="ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                  <Setter Property="Background" Value="{StaticResource AccentSoftBrush}" />
+                  <Setter Property="BorderBrush" Value="{StaticResource AccentSoftBorderBrush}" />
+                </Style>
+                <Style Selector="ListBoxItem:selected:focus /template/ ContentPresenter#PART_ContentPresenter">
+                  <Setter Property="Background" Value="{StaticResource AccentSoftBrush}" />
+                  <Setter Property="BorderBrush" Value="{StaticResource AccentSoftBorderBrush}" />
+                </Style>
+                <!-- Reveal delete & unstarred star cleanly on row hover or keyboard selection with zero horizontal shift -->
                 <Style Selector="ListBoxItem Button.row-delete-btn">
                   <Setter Property="Opacity" Value="0" />
                 </Style>
                 <Style Selector="ListBoxItem:pointerover Button.row-delete-btn">
                   <Setter Property="Opacity" Value="1" />
                 </Style>
+                <Style Selector="ListBoxItem:selected Button.row-delete-btn">
+                  <Setter Property="Opacity" Value="1" />
+                </Style>
                 <Style Selector="ListBoxItem Button.row-star-btn">
                   <Setter Property="Opacity" Value="0" />
                 </Style>
                 <Style Selector="ListBoxItem:pointerover Button.row-star-btn">
+                  <Setter Property="Opacity" Value="1" />
+                </Style>
+                <Style Selector="ListBoxItem:selected Button.row-star-btn">
                   <Setter Property="Opacity" Value="1" />
                 </Style>
                 <Style Selector="ListBoxItem Button.row-star-btn.starred">
@@ -150,8 +174,9 @@
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="vm:ClipboardItemViewModel">
                   <Border Background="Transparent"
-                          Padding="10,8"
-                          CornerRadius="10"
+                          Padding="10,8,6,8"
+                          CornerRadius="6"
+                          Cursor="Hand"
                           ToolTip.Tip="单击复制 / 双击复制并关闭"
                           PointerPressed="OnRowPointerPressed"
                           DoubleTapped="OnRowDoubleTapped">
@@ -175,20 +200,19 @@
                         <!-- Image Item (clickable thumbnail -> independent Quick-Look) -->
                         <Grid IsVisible="{Binding IsImage}" ColumnDefinitions="Auto,*" ColumnSpacing="10">
                           <Button Grid.Column="0"
-                                  Padding="0"
-                                  BorderThickness="0"
-                                  Background="Transparent"
-                                  Cursor="Hand"
+                                  Classes="thumb-btn"
                                   ToolTip.Tip="点击查看大图（Space）"
                                   Click="OnImageThumbClick">
-                            <Border Width="52"
+                            <Border Classes="thumb-frame"
+                                    Width="52"
                                     Height="38"
                                     CornerRadius="6"
                                     Background="{StaticResource BgControlBrush}"
                                     BorderBrush="{StaticResource BorderBrushDefault}"
-                                    BorderThickness="1"
-                                    ClipToBounds="True">
-                              <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" />
+                                    BorderThickness="1">
+                              <Border CornerRadius="5" ClipToBounds="True">
+                                <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" />
+                              </Border>
                             </Border>
                           </Button>
                           <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
@@ -268,32 +292,35 @@
             </ListBox>
           </Grid>
         </Border>
-
-        <!-- In-window Feedback Pill (bottom: 44px) -->
-        <controls:FeedbackPill x:Name="Feedback" />
       </Grid>
 
-      <!-- Bottom Footer Bar (compact vertical spacing) -->
+      <!-- Bottom Footer Bar (compact vertical spacing, symmetric 8px edges) -->
       <Grid Grid.Row="4"
             ColumnDefinitions="*,Auto"
             Height="28"
-            Margin="12,4,8,4">
+            Margin="10,4,8,4">
         <TextBlock Grid.Column="0"
                    Text="{Binding CountText}"
                    FontSize="12"
                    Foreground="{StaticResource TextMutedBrush}"
                    VerticalAlignment="Center" />
 
-        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-          <Button Classes="ghost compact"
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="0" VerticalAlignment="Center">
+          <Button Classes="ghost compact on-canvas"
+                  Padding="6,0"
                   Content="{Binding PauseToggleText}"
                   Command="{Binding TogglePauseRecordingCommand}" />
           <controls:InlineConfirmButton Classes="danger-confirm"
+                                        Padding="6,0"
+                                        Margin="0,0,-4,0"
                                         DefaultText="清空"
                                         ConfirmText="确认清空？"
                                         ConfirmedCommand="{Binding ClearNonFavoritesCommand}" />
         </StackPanel>
       </Grid>
+
+      <!-- In-window Feedback Pill (strictly 44px above window bottom edge) -->
+      <controls:FeedbackPill x:Name="Feedback" Grid.Row="0" Grid.RowSpan="5" />
     </Grid>
   </Border>
 </Window>

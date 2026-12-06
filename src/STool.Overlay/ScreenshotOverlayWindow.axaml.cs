@@ -9,6 +9,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using STool.Core.Ocr;
+using STool.Platform.Windows;
 using STool.Platform.Windows.Capture;
 
 namespace STool.Overlay;
@@ -115,9 +116,10 @@ public partial class ScreenshotOverlayWindow : Window
         Cursor = new Cursor(StandardCursorType.Cross);
         CaptureCanvas.InvalidateVisual();
 
-        // Acquire foreground activation cleanly + install global WH_KEYBOARD_LL Esc fallback (ARCHITECTURE.md §2.3).
+        // Acquire foreground activation cleanly + disable Win11 DWM frame + install global WH_KEYBOARD_LL Esc fallback.
         if (TryGetPlatformHandle() is { Handle: var hwnd } && hwnd != 0)
         {
+            WindowsDwmHelper.DisableNativeFrame(hwnd);
             GlobalEscHook.EnsureForeground(hwnd);
         }
 
@@ -183,7 +185,7 @@ public partial class ScreenshotOverlayWindow : Window
                 Width = 14,
                 Height = 14,
                 Fill = new SolidColorBrush(color),
-                Stroke = isWhite ? new SolidColorBrush(Color.FromArgb(92, 0, 0, 0)) : null,
+                Stroke = isWhite ? new SolidColorBrush(Color.FromArgb(128, 0, 0, 0)) : null,
                 StrokeThickness = isWhite ? 1 : 0
             };
 
@@ -199,11 +201,7 @@ public partial class ScreenshotOverlayWindow : Window
 
             var btn = new Button
             {
-                Width = 24,
-                Height = 24,
-                Padding = new Thickness(0),
-                Background = Brushes.Transparent,
-                BorderThickness = new Thickness(0),
+                Classes = { "color-dot" },
                 Content = ring,
                 Tag = color
             };
@@ -885,17 +883,17 @@ public partial class ScreenshotOverlayWindow : Window
         }
 
         var totalStackH = tbH + (showSub ? subH + 6 : 0);
-        var tbX = Math.Clamp(selRect.Right - tbW, 8, Math.Max(8, logicalW - tbW - 8));
+        var tbX = Math.Clamp(Math.Round(selRect.Right - tbW), 8, Math.Max(8, logicalW - tbW - 8));
 
         double tbY;
-        bool placeBelow = selRect.Bottom + 8 + totalStackH <= logicalH - 8;
+        bool placeBelow = selRect.Bottom + 10 + totalStackH <= logicalH - 8;
         if (placeBelow)
         {
-            tbY = selRect.Bottom + 8;
+            tbY = selRect.Bottom + 10;
         }
-        else if (selRect.Top - 8 - totalStackH >= 8)
+        else if (selRect.Top - 10 - totalStackH >= 8)
         {
-            tbY = selRect.Top - 8 - tbH;
+            tbY = selRect.Top - 10 - tbH;
         }
         else
         {

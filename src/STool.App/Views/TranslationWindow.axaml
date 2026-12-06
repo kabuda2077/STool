@@ -21,7 +21,7 @@
       <controls:AppWindowChrome x:Name="WindowChrome"
                                 Grid.Row="0"
                                 BarHeight="44"
-                                LeftPadding="12,0,0,0"
+                                LeftPadding="8,0,0,0"
                                 ShowPinButton="True"
                                 ShowMaximizeButton="True" />
 
@@ -128,7 +128,7 @@
                                      Description="{Binding ErrorMessage}"
                                      IsVisible="{Binding HasError}">
                   <controls:StatePanel.ActionsContent>
-                    <StackPanel Orientation="Horizontal" Spacing="8">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
                       <Button Classes="secondary compact"
                               Content="检查连接"
                               IsVisible="{Binding ShowCheckConnectionButton}"
@@ -169,11 +169,11 @@
                              IsVisible="{Binding IsAiStreaming}" />
 
                   <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                    <Button Classes="secondary compact"
+                    <Button Classes="ghost compact"
                             Content="复制"
                             IsEnabled="{Binding CanCopyResult}"
                             Command="{Binding CopyResultCommand}" />
-                    <Button Classes="primary compact"
+                    <Button Classes="subtle compact"
                             Content="复制并关闭"
                             IsEnabled="{Binding CanCopyResult}"
                             Command="{Binding CopyAndCloseCommand}" />
@@ -183,10 +183,10 @@
             </Border>
           </Grid>
         </Border>
-
-        <!-- In-window Feedback Pill (bottom: 44px) -->
-        <controls:FeedbackPill x:Name="Feedback" />
       </Grid>
+
+      <!-- In-window Feedback Pill (strictly 44px above window bottom edge) -->
+      <controls:FeedbackPill x:Name="Feedback" Grid.Row="0" Grid.RowSpan="3" />
     </Grid>
   </Border>
 </Window>

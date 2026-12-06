@@ -161,14 +161,14 @@ public sealed class SlidingSegmentedControl : Border
                 Height = 28;
                 _pill.CornerRadius = new CornerRadius(6);
                 _pill.BorderThickness = new Thickness(1);
-                _pill.BorderBrush = new SolidColorBrush(Color.Parse("#1818181D"));
+                _pill.BorderBrush = ResolveBrush("BorderBrushDefault", Color.Parse("#E2E2E8"));
                 _pill.BoxShadow = new BoxShadows(new BoxShadow
                 {
                     OffsetX = 0,
                     OffsetY = 1,
                     Blur = 3,
                     Spread = 0,
-                    Color = Color.Parse("#1A18181D")
+                    Color = Color.Parse("#1418181D")
                 });
                 if (_buttonsPanel is StackPanel spNav) spNav.Spacing = 4;
                 break;
@@ -179,13 +179,14 @@ public sealed class SlidingSegmentedControl : Border
                 _pill.CornerRadius = new CornerRadius(4);
                 _pill.BorderThickness = new Thickness(0);
                 _pill.BorderBrush = Brushes.Transparent;
+                // Keep blur <= 1.2 so shadow stays cleanly inside the 2px track margin without bleeding onto the canvas.
                 _pill.BoxShadow = new BoxShadows(new BoxShadow
                 {
                     OffsetX = 0,
-                    OffsetY = 1,
-                    Blur = 2,
+                    OffsetY = 0.5,
+                    Blur = 1.2,
                     Spread = 0,
-                    Color = Color.Parse("#1A18181D")
+                    Color = Color.Parse("#1418181D")
                 });
                 if (_buttonsPanel is StackPanel spCan) spCan.Spacing = 2;
                 break;
@@ -199,10 +200,10 @@ public sealed class SlidingSegmentedControl : Border
                 _pill.BoxShadow = new BoxShadows(new BoxShadow
                 {
                     OffsetX = 0,
-                    OffsetY = 1,
-                    Blur = 2,
+                    OffsetY = 0.5,
+                    Blur = 1.2,
                     Spread = 0,
-                    Color = Color.Parse("#1A18181D")
+                    Color = Color.Parse("#1418181D")
                 });
                 if (_buttonsPanel is StackPanel spCard) spCard.Spacing = 2;
                 break;

@@ -63,7 +63,7 @@ public static class MobileWebAssets
     .brand .dot { color: var(--accent); }
     .badge {
       display: inline-flex; align-items: center; gap: 6px;
-      height: 26px; padding: 0 10px; border-radius: 13px;
+      height: 24px; padding: 0 9px; border-radius: 6px;
       font-size: 12px; background: var(--control); color: var(--muted);
     }
     .badge.ok { background: var(--success-soft); color: var(--success); }
@@ -83,7 +83,7 @@ public static class MobileWebAssets
     }
     .btn {
       display: inline-flex; align-items: center; justify-content: center;
-      min-height: 44px; padding: 0 16px; border-radius: 8px;
+      min-height: 44px; padding: 0 16px; border-radius: 10px;
       font-size: 14px; font-weight: 400; border: 1px solid transparent;
       cursor: pointer; text-decoration: none; width: 100%;
     }
@@ -96,7 +96,7 @@ public static class MobileWebAssets
     .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .input {
       width: 100%; height: 44px; padding: 0 14px;
-      font-size: 16px; border-radius: 8px;
+      font-size: 16px; border-radius: 10px;
       border: 1px solid var(--border); background: var(--surface); color: var(--text);
       outline: none; font-variant-numeric: tabular-nums;
     }
@@ -118,7 +118,7 @@ public static class MobileWebAssets
     }
     .switch.on::after { transform: translateX(18px); }
     .item-row {
-      padding: 12px 0; border-bottom: 1px solid var(--divider);
+      margin: 0 -16px; padding: 12px 16px; border-bottom: 1px solid var(--divider);
     }
     .item-row:last-child { border-bottom: none; padding-bottom: 0; }
     .item-row:first-child { padding-top: 0; }
@@ -131,22 +131,22 @@ public static class MobileWebAssets
       overflow: hidden; margin: 10px 0;
     }
     .prog-bar { height: 100%; background: var(--accent); transition: width 0.15s; }
-    .sub-list { margin-top: 10px; border-top: 1px solid var(--divider); padding-top: 8px; }
+    .sub-list { margin: 10px -16px 0; padding: 8px 16px 0; border-top: 1px solid var(--divider); }
     .sub-file {
       display: flex; align-items: center; justify-content: space-between; gap: 10px;
-      min-height: 44px; padding: 6px 0; border-bottom: 1px solid var(--divider);
+      min-height: 44px; margin: 0 -16px; padding: 6px 16px; border-bottom: 1px solid var(--divider);
     }
     .sub-file:last-child { border-bottom: none; }
     .sub-dl {
       flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
-      min-height: 36px; padding: 0 12px; border-radius: 6px;
+      min-height: 44px; padding: 0 14px; border-radius: 6px;
       background: var(--control); color: var(--text); text-decoration: none; font-size: 13px;
     }
     .empty { text-align: center; color: var(--hint); padding: 20px 8px; font-size: 13px; }
     .hidden { display: none !important; }
     .toast {
       position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
-      max-width: calc(100vw - 32px); padding: 8px 14px; border-radius: 16px;
+      max-width: calc(100vw - 32px); padding: 8px 14px; border-radius: 6px;
       background: var(--surface); border: 1px solid var(--border);
       box-shadow: 0 6px 20px rgba(24,24,29,0.14); font-size: 13px;
       display: inline-flex; align-items: center; gap: 7px; z-index: 99;
@@ -181,12 +181,12 @@ public static class MobileWebAssets
       <div class="section-title">发送到电脑</div>
       <div class="card">
         <div class="btn-row">
-          <button id="pick-files-btn" type="button" class="btn btn-primary">选文件</button>
           <button id="pick-folder-btn" type="button" class="btn btn-secondary">选文件夹</button>
+          <button id="pick-files-btn" type="button" class="btn btn-primary">选文件</button>
         </div>
         <input id="file-input" type="file" multiple class="hidden" />
         <input id="folder-input" type="file" webkitdirectory multiple class="hidden" />
-        <div id="upload-card" class="hidden" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--divider);">
+        <div id="upload-card" class="hidden" style="margin:12px -16px 0;padding:12px 16px 0;border-top:1px solid var(--divider);">
           <div id="upload-name" class="fname"></div>
           <div id="upload-meta" class="meta"></div>
           <div class="prog-track"><div id="upload-bar" class="prog-bar" style="width:0%"></div></div>
@@ -359,8 +359,8 @@ public static class MobileWebAssets
             <div class="fname">${esc(t.displayName)}</div>
             <div class="meta">${fmtBytes(t.totalBytes)}${isBundle ? ' · ' + t.fileCount + ' 个文件' : ''}</div>
             <div style="margin-top:10px;display:flex;gap:8px;">
-              <a class="btn btn-primary" href="/api/files/${encodeURIComponent(t.id)}/download" download>${isBundle ? '打包下载 (.zip)' : '下载'}</a>
               ${isBundle ? `<button type="button" class="btn btn-secondary" style="width:auto;flex-shrink:0;" onclick="toggleBundle('${esc(t.id)}')">${isOpen ? '收起' : '逐文件'}</button>` : ''}
+              <a class="btn btn-primary" href="/api/files/${encodeURIComponent(t.id)}/download" download>${isBundle ? '打包下载 (.zip)' : '下载'}</a>
             </div>
             ${subHtml}
           </div>`;

@@ -17,11 +17,11 @@
           Background="{StaticResource BgCanvasBrush}">
     <Grid RowDefinitions="Auto,*">
 
-      <!-- Top Bar (50px height, STool. left, 4-tab transparent sliding nav center, Option A 40x32 caption buttons right, NO pin button) -->
+      <!-- Top Bar (50px height, STool. left, 4-tab transparent sliding nav center, Option A 36x28 caption buttons right, NO pin button) -->
       <controls:AppWindowChrome x:Name="WindowChrome"
                                 Grid.Row="0"
                                 BarHeight="50"
-                                LeftPadding="16,0,0,0"
+                                LeftPadding="14,0,0,0"
                                 ShowPinButton="False"
                                 ShowMaximizeButton="True">
         <controls:AppWindowChrome.CenterContent>
@@ -45,21 +45,21 @@
                 <TextBlock Classes="section-title" Text="启动与托盘" />
                 <Border Classes="card">
                   <StackPanel>
-                    <Grid ColumnDefinitions="*,Auto" Margin="14,11">
+                    <Grid ColumnDefinitions="*,Auto" MinHeight="46" Margin="14,0">
                       <TextBlock Grid.Column="0" Text="开机自动启动" VerticalAlignment="Center" />
-                      <ToggleSwitch Grid.Column="1" Classes="stool-switch" IsChecked="{Binding AutoStart, Mode=TwoWay}" />
+                      <ToggleSwitch Grid.Column="1" Classes="stool-switch" VerticalAlignment="Center" IsChecked="{Binding AutoStart, Mode=TwoWay}" />
                     </Grid>
-                    <Border Classes="row-divider" Margin="14,0" />
-                    <Grid ColumnDefinitions="*,Auto" Margin="14,11">
+                    <Border Classes="row-divider" />
+                    <Grid ColumnDefinitions="*,Auto" MinHeight="46" Margin="14,0">
                       <TextBlock Grid.Column="0" Text="隐藏托盘图标" VerticalAlignment="Center" />
-                      <ToggleSwitch Grid.Column="1" Classes="stool-switch" IsChecked="{Binding HideTrayIcon, Mode=TwoWay}" />
+                      <ToggleSwitch Grid.Column="1" Classes="stool-switch" VerticalAlignment="Center" IsChecked="{Binding HideTrayIcon, Mode=TwoWay}" />
                     </Grid>
                   </StackPanel>
                 </Border>
               </StackPanel>
 
               <StackPanel>
-                <Grid ColumnDefinitions="*,Auto" Margin="4,0,0,6">
+                <Grid ColumnDefinitions="*,Auto" Height="16" Margin="4,0,0,6">
                   <TextBlock Grid.Column="0"
                              Text="全局快捷键"
                              FontSize="12"
@@ -67,50 +67,57 @@
                              Foreground="{StaticResource TextMutedBrush}"
                              VerticalAlignment="Center" />
                   <Button Grid.Column="1"
-                          Classes="ghost compact"
-                          Height="24"
-                          Padding="8,0"
+                          Classes="ghost compact on-canvas"
+                          Height="22"
+                          Padding="6,0"
+                          Margin="0,-3,0,-3"
+                          VerticalAlignment="Center"
                           Content="恢复默认"
                           Command="{Binding ResetHotkeysCommand}" />
                 </Grid>
                 <Border Classes="card">
                   <StackPanel>
-                    <Grid ColumnDefinitions="*,Auto" Margin="14,9">
+                    <Grid ColumnDefinitions="*,Auto" MinHeight="46" Margin="14,0">
                       <TextBlock Grid.Column="0" Text="截图" VerticalAlignment="Center" />
                       <controls:HotkeyCapsule x:Name="HkScreenshot"
                                               Grid.Column="1"
+                                              VerticalAlignment="Center"
                                               BindingValue="{Binding HotkeyScreenshot}"
                                               HasConflict="{Binding HotkeyScreenshotConflict}" />
                     </Grid>
-                    <Border Classes="row-divider" Margin="14,0" />
-                    <Grid ColumnDefinitions="*,Auto" Margin="14,9">
+                    <Border Classes="row-divider" />
+                    <Grid ColumnDefinitions="*,Auto" MinHeight="46" Margin="14,0">
                       <TextBlock Grid.Column="0" Text="翻译" VerticalAlignment="Center" />
                       <controls:HotkeyCapsule x:Name="HkTranslate"
                                               Grid.Column="1"
+                                              VerticalAlignment="Center"
                                               BindingValue="{Binding HotkeyTranslate}"
                                               HasConflict="{Binding HotkeyTranslateConflict}" />
                     </Grid>
-                    <Border Classes="row-divider" Margin="14,0" />
-                    <Grid ColumnDefinitions="*,Auto" Margin="14,9">
+                    <Border Classes="row-divider" />
+                    <Grid ColumnDefinitions="*,Auto" MinHeight="46" Margin="14,0">
                       <TextBlock Grid.Column="0" Text="剪贴板" VerticalAlignment="Center" />
                       <controls:HotkeyCapsule x:Name="HkClipboard"
                                               Grid.Column="1"
+                                              VerticalAlignment="Center"
                                               BindingValue="{Binding HotkeyClipboard}"
                                               HasConflict="{Binding HotkeyClipboardConflict}" />
                     </Grid>
-                    <Border Classes="row-divider" Margin="14,0" />
-                    <Grid ColumnDefinitions="*,Auto" Margin="14,9">
+                    <Border Classes="row-divider" />
+                    <Grid ColumnDefinitions="*,Auto" MinHeight="46" Margin="14,0">
                       <TextBlock Grid.Column="0" Text="局域网传输" VerticalAlignment="Center" />
                       <controls:HotkeyCapsule x:Name="HkLanTransfer"
                                               Grid.Column="1"
+                                              VerticalAlignment="Center"
                                               BindingValue="{Binding HotkeyLanTransfer}"
                                               HasConflict="{Binding HotkeyLanTransferConflict}" />
                     </Grid>
-                    <Border Classes="row-divider" Margin="14,0" />
-                    <Grid ColumnDefinitions="*,Auto" Margin="14,9">
+                    <Border Classes="row-divider" />
+                    <Grid ColumnDefinitions="*,Auto" MinHeight="46" Margin="14,0">
                       <TextBlock Grid.Column="0" Text="设置" VerticalAlignment="Center" />
                       <controls:HotkeyCapsule x:Name="HkSettings"
                                               Grid.Column="1"
+                                              VerticalAlignment="Center"
                                               BindingValue="{Binding HotkeySettings}"
                                               HasConflict="{Binding HotkeySettingsConflict}" />
                     </Grid>
@@ -121,9 +128,9 @@
               <StackPanel>
                 <TextBlock Classes="section-title" Text="诊断" />
                 <Border Classes="card">
-                  <Grid ColumnDefinitions="*,Auto" Margin="14,11">
+                  <Grid ColumnDefinitions="*,Auto" MinHeight="46" Margin="14,0">
                     <TextBlock Grid.Column="0" Text="记录诊断日志" VerticalAlignment="Center" />
-                    <ToggleSwitch Grid.Column="1" Classes="stool-switch" IsChecked="{Binding EnableDiagnosticLog, Mode=TwoWay}" />
+                    <ToggleSwitch Grid.Column="1" Classes="stool-switch" VerticalAlignment="Center" IsChecked="{Binding EnableDiagnosticLog, Mode=TwoWay}" />
                   </Grid>
                 </Border>
               </StackPanel>
@@ -136,14 +143,15 @@
                 <TextBlock Classes="section-title" Text="记录" />
                 <Border Classes="card">
                   <StackPanel>
-                    <Grid ColumnDefinitions="*,Auto" Margin="14,11">
+                    <Grid ColumnDefinitions="*,Auto" MinHeight="46" Margin="14,0">
                       <TextBlock Grid.Column="0" Text="记录剪贴板历史" VerticalAlignment="Center" />
-                      <ToggleSwitch Grid.Column="1" Classes="stool-switch" IsChecked="{Binding ClipboardEnabled, Mode=TwoWay}" />
+                      <ToggleSwitch Grid.Column="1" Classes="stool-switch" VerticalAlignment="Center" IsChecked="{Binding ClipboardEnabled, Mode=TwoWay}" />
                     </Grid>
-                    <Border Classes="row-divider" Margin="14,0" />
-                    <Grid ColumnDefinitions="*,140" Margin="14,9">
+                    <Border Classes="row-divider" />
+                    <Grid ColumnDefinitions="*,140" MinHeight="46" Margin="14,0">
                       <TextBlock Grid.Column="0" Text="历史记录上限" VerticalAlignment="Center" />
                       <controls:PopoverSelect Grid.Column="1"
+                                              VerticalAlignment="Center"
                                               ControlHeight="28"
                                               Options="{Binding MaxHistoryOptions}"
                                               SelectedValue="{Binding SelectedMaxHistory, Mode=TwoWay}" />
@@ -169,17 +177,23 @@
                       </ItemsControl.ItemsPanel>
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="x:String">
-                          <Border Classes="tag-pill" Margin="0,0,6,6">
-                            <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                              <TextBlock Text="{Binding}" FontSize="12" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
-                              <Button Classes="icon-btn"
+                          <Border Classes="tag-pill" Margin="0,0,6,6" MaxWidth="220">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4" VerticalAlignment="Center">
+                              <TextBlock Grid.Column="0"
+                                         Text="{Binding}"
+                                         FontSize="12"
+                                         Foreground="{StaticResource TextPrimaryBrush}"
+                                         TextTrimming="CharacterEllipsis"
+                                         VerticalAlignment="Center" />
+                              <Button Grid.Column="1"
+                                      Classes="icon-btn"
                                       Width="20"
                                       Height="20"
                                       Click="OnRemoveExcludedAppClick"
                                       Tag="{Binding}">
                                 <controls:LucideIcon Data="{StaticResource IconXSmall}" IconSize="11" StrokeWidth="1.7" />
                               </Button>
-                            </StackPanel>
+                            </Grid>
                           </Border>
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>
@@ -210,33 +224,36 @@
                 <TextBlock Classes="section-title" Text="文字识别" />
                 <Border Classes="card">
                   <StackPanel>
-                    <Grid ColumnDefinitions="*,Auto" Margin="14,9">
+                    <Grid ColumnDefinitions="*,Auto" MinHeight="46" Margin="14,0">
                       <TextBlock Grid.Column="0" Text="识别引擎" VerticalAlignment="Center" />
                       <controls:SlidingSegmentedControl Grid.Column="1"
+                                                        VerticalAlignment="Center"
                                                         Items="{Binding OcrEngineOptions}"
                                                         SelectedIndex="{Binding OcrEngineIndex, Mode=TwoWay}"
                                                         Variant="CardTrack" />
                     </Grid>
 
                     <StackPanel IsVisible="{Binding IsAiOcrSelected}">
-                      <Border Classes="row-divider" Margin="14,0" />
-                      <Grid ColumnDefinitions="*,Auto" Margin="14,9">
+                      <Border Classes="row-divider" />
+                      <Grid ColumnDefinitions="*,Auto" MinHeight="46" Margin="14,0">
                         <TextBlock Grid.Column="0" Text="视觉连接" VerticalAlignment="Center" />
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                           <controls:PopoverSelect Width="220"
                                                   ControlHeight="28"
                                                   Placeholder="未配置视觉连接"
                                                   Options="{Binding VisionConnectionOptions}"
                                                   SelectedValue="{Binding SelectedOcrConnectionId, Mode=TwoWay}" />
                           <Button Classes="ghost compact"
+                                  Padding="8,0"
+                                  Margin="0,0,-8,0"
                                   Content="管理"
                                   Command="{Binding NavigateToAiConnectionsCommand}" />
                         </StackPanel>
                       </Grid>
-                      <Border Classes="row-divider" Margin="14,0" />
-                      <Grid ColumnDefinitions="*,Auto" Margin="14,11">
+                      <Border Classes="row-divider" />
+                      <Grid ColumnDefinitions="*,Auto" MinHeight="46" Margin="14,0">
                         <TextBlock Grid.Column="0" Text="失败时回退本地" VerticalAlignment="Center" />
-                        <ToggleSwitch Grid.Column="1" Classes="stool-switch" IsChecked="{Binding FallbackToLocalOcr, Mode=TwoWay}" />
+                        <ToggleSwitch Grid.Column="1" Classes="stool-switch" VerticalAlignment="Center" IsChecked="{Binding FallbackToLocalOcr, Mode=TwoWay}" />
                       </Grid>
                     </StackPanel>
                   </StackPanel>
@@ -247,35 +264,39 @@
                 <TextBlock Classes="section-title" Text="翻译" />
                 <Border Classes="card">
                   <StackPanel>
-                    <Grid ColumnDefinitions="*,Auto" Margin="14,9">
+                    <Grid ColumnDefinitions="*,Auto" MinHeight="46" Margin="14,0">
                       <TextBlock Grid.Column="0" Text="翻译引擎" VerticalAlignment="Center" />
                       <controls:SlidingSegmentedControl Grid.Column="1"
+                                                        VerticalAlignment="Center"
                                                         Items="{Binding TranslationEngineOptions}"
                                                         SelectedIndex="{Binding TranslationEngineIndex, Mode=TwoWay}"
                                                         Variant="CardTrack" />
                     </Grid>
 
                     <StackPanel IsVisible="{Binding IsAiTranslationSelected}">
-                      <Border Classes="row-divider" Margin="14,0" />
-                      <Grid ColumnDefinitions="*,Auto" Margin="14,9">
+                      <Border Classes="row-divider" />
+                      <Grid ColumnDefinitions="*,Auto" MinHeight="46" Margin="14,0">
                         <TextBlock Grid.Column="0" Text="翻译连接" VerticalAlignment="Center" />
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                           <controls:PopoverSelect Width="220"
                                                   ControlHeight="28"
                                                   Placeholder="未配置翻译连接"
                                                   Options="{Binding TranslationConnectionOptions}"
                                                   SelectedValue="{Binding SelectedTranslationConnectionId, Mode=TwoWay}" />
                           <Button Classes="ghost compact"
+                                  Padding="8,0"
+                                  Margin="0,0,-8,0"
                                   Content="管理"
                                   Command="{Binding NavigateToAiConnectionsCommand}" />
                         </StackPanel>
                       </Grid>
                     </StackPanel>
 
-                    <Border Classes="row-divider" Margin="14,0" />
-                    <Grid ColumnDefinitions="*,140" Margin="14,9">
+                    <Border Classes="row-divider" />
+                    <Grid ColumnDefinitions="*,140" MinHeight="46" Margin="14,0">
                       <TextBlock Grid.Column="0" Text="默认语言" VerticalAlignment="Center" />
                       <controls:PopoverSelect Grid.Column="1"
+                                              VerticalAlignment="Center"
                                               ControlHeight="28"
                                               Options="{Binding DefaultLanguageOptions}"
                                               SelectedValue="{Binding SelectedDefaultLanguage, Mode=TwoWay}" />
@@ -286,8 +307,8 @@
             </StackPanel>
 
             <!-- TAB 3: AI 连接 -->
-            <StackPanel x:Name="TabAiConnections" Spacing="10" IsVisible="False">
-              <Grid ColumnDefinitions="*,Auto" Margin="4,0,0,0">
+            <StackPanel x:Name="TabAiConnections" Spacing="0" IsVisible="False">
+              <Grid ColumnDefinitions="*,Auto" Height="16" Margin="4,0,0,6">
                 <TextBlock Grid.Column="0"
                            Text="已配置连接"
                            FontSize="12"
@@ -295,47 +316,46 @@
                            Foreground="{StaticResource TextMutedBrush}"
                            VerticalAlignment="Center" />
                 <Button Grid.Column="1"
-                        Classes="ghost compact"
-                        Height="24"
-                        Padding="8,0"
+                        Classes="ghost compact on-canvas"
+                        Height="22"
+                        Padding="6,0"
+                        Margin="0,-3,0,-3"
+                        VerticalAlignment="Center"
                         Content="添加连接"
                         Command="{Binding AddAiConnectionCommand}" />
               </Grid>
 
               <Border Classes="card">
-                <StackPanel>
-                  <!-- Empty state -->
-                  <StackPanel IsVisible="{Binding HasNoAiConnections}"
-                              Margin="24,42"
+                <Border CornerRadius="11" ClipToBounds="True">
+                  <StackPanel>
+                    <!-- Empty state -->
+                    <StackPanel IsVisible="{Binding HasNoAiConnections}"
+                                Margin="24,42"
+                                HorizontalAlignment="Center"
+                                Spacing="12">
+                      <TextBlock Text="还没有配置 AI 连接"
+                                 FontSize="13"
+                                 Foreground="{StaticResource TextHintBrush}"
+                                 HorizontalAlignment="Center" />
+                      <Button Classes="subtle compact"
+                              Content="添加连接"
                               HorizontalAlignment="Center"
-                              Spacing="12">
-                    <TextBlock Text="还没有配置 AI 连接"
-                               FontSize="13"
-                               Foreground="{StaticResource TextHintBrush}"
-                               HorizontalAlignment="Center" />
-                    <Button Classes="subtle compact"
-                            Content="添加连接"
-                            HorizontalAlignment="Center"
-                            Command="{Binding AddAiConnectionCommand}" />
-                  </StackPanel>
+                              Command="{Binding AddAiConnectionCommand}" />
+                    </StackPanel>
 
-                  <!-- Connection Accordion List -->
-                  <ItemsControl ItemsSource="{Binding AiConnections}"
-                                IsVisible="{Binding !HasNoAiConnections}">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="vm:AiConnectionItemViewModel">
-                        <Border BorderBrush="{StaticResource DividerBrush}" BorderThickness="0,0,0,1">
+                    <!-- Connection Accordion List (edge-to-edge top dividers only between items; zero trailing bottom seam) -->
+                    <ItemsControl ItemsSource="{Binding AiConnections}"
+                                  IsVisible="{Binding !HasNoAiConnections}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:AiConnectionItemViewModel">
                           <StackPanel>
+                            <Border Classes="row-divider" IsVisible="{Binding ShowTopDivider}" />
+
                             <!-- Summary Header -->
-                            <Button Background="Transparent"
-                                    BorderThickness="0"
-                                    Padding="14,11"
-                                    HorizontalAlignment="Stretch"
-                                    HorizontalContentAlignment="Stretch"
-                                    CornerRadius="0"
+                            <Button Classes="accordion-header"
                                     Command="{Binding ToggleExpandCommand}">
                               <Grid ColumnDefinitions="*,Auto">
-                                <StackPanel Grid.Column="0" Spacing="2">
+                                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
                                   <TextBlock Text="{Binding DisplayName}"
                                              FontSize="13"
                                              Foreground="{StaticResource TextPrimaryBrush}" />
@@ -348,32 +368,37 @@
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                   <Border Height="22"
                                           Padding="8,0"
-                                          CornerRadius="11"
-                                          Background="{Binding BadgeBackground}">
+                                          CornerRadius="6"
+                                          Background="{Binding BadgeBackground}"
+                                          VerticalAlignment="Center">
                                     <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
                                       <Ellipse Width="6"
                                                Height="6"
                                                Fill="{Binding BadgeDotBrush}"
+                                               VerticalAlignment="Center"
                                                IsVisible="{Binding ShowBadgeDot}" />
                                       <TextBlock Text="{Binding BadgeText}"
                                                  FontSize="11.5"
-                                                 Foreground="{Binding BadgeForeground}" />
+                                                 Foreground="{Binding BadgeForeground}"
+                                                 VerticalAlignment="Center" />
                                     </StackPanel>
                                   </Border>
                                   <controls:LucideIcon Data="{StaticResource IconChevronDown}"
                                                        IconSize="14"
                                                        StrokeWidth="1.65"
-                                                       Foreground="{StaticResource TextFaintBrush}" />
+                                                       RotationAngle="{Binding ChevronRotation}"
+                                                       Foreground="{StaticResource TextFaintBrush}"
+                                                       VerticalAlignment="Center" />
                                 </StackPanel>
                               </Grid>
                             </Button>
 
-                            <!-- Detail Form -->
+                            <!-- Detail Form (pure #FFFFFF matching prototype .conn-detail: crisp contrast & zero corner bleed) -->
                             <Border IsVisible="{Binding IsExpanded}"
-                                    Background="{StaticResource BgSubtleBrush}"
+                                    Background="{StaticResource BgSurfaceBrush}"
                                     BorderBrush="{StaticResource DividerBrush}"
                                     BorderThickness="0,1,0,0"
-                                    Padding="14,12">
+                                    Padding="14,12,14,14">
                               <StackPanel Spacing="10">
 
                                 <!-- 平台预设 -->
@@ -399,12 +424,13 @@
                                   <TextBlock Grid.Column="0" Text="接口地址" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Top" Margin="0,7,0,0" />
                                   <StackPanel Grid.Column="1" Spacing="4">
                                     <TextBox Height="32"
+                                             Classes.error="{Binding HasUrlError}"
                                              Watermark="https://api.example.com/v1"
                                              Text="{Binding DraftBaseUrl, Mode=TwoWay}" />
                                     <TextBlock Text="{Binding UrlError}"
                                                FontSize="11.5"
                                                Foreground="{StaticResource DangerBrush}"
-                                               IsVisible="{Binding UrlError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                               IsVisible="{Binding HasUrlError}" />
                                   </StackPanel>
                                 </Grid>
 
@@ -414,28 +440,36 @@
                                   <StackPanel Grid.Column="1" Spacing="4">
                                     <Grid>
                                       <TextBox Height="32"
+                                               Classes.error="{Binding HasKeyError}"
                                                Padding="10,0,34,0"
                                                PasswordChar="{Binding PasswordChar}"
                                                Watermark="粘贴 API Key（本地加密存储）"
                                                Text="{Binding DraftApiKey, Mode=TwoWay}" />
                                       <Button Classes="icon-btn"
-                                              Width="28"
-                                              Height="28"
+                                              Width="24"
+                                              Height="24"
+                                              CornerRadius="4"
                                               HorizontalAlignment="Right"
                                               VerticalAlignment="Center"
-                                              Margin="0,0,2,0"
+                                              Margin="0,0,4,0"
                                               ToolTip.Tip="显示或隐藏 API Key"
                                               Command="{Binding ToggleKeyVisibilityCommand}">
-                                        <controls:LucideIcon Data="{StaticResource IconEye}"
-                                                             IconSize="14"
-                                                             StrokeWidth="1.65"
-                                                             Foreground="{StaticResource TextMutedBrush}" />
+                                        <Grid>
+                                          <controls:LucideIcon Data="{StaticResource IconEye}"
+                                                               IconSize="14"
+                                                               StrokeWidth="1.65"
+                                                               IsVisible="{Binding IsKeyHidden}" />
+                                          <controls:LucideIcon Data="{StaticResource IconEyeOff}"
+                                                               IconSize="14"
+                                                               StrokeWidth="1.65"
+                                                               IsVisible="{Binding IsKeyVisible}" />
+                                        </Grid>
                                       </Button>
                                     </Grid>
                                     <TextBlock Text="{Binding KeyError}"
                                                FontSize="11.5"
                                                Foreground="{StaticResource DangerBrush}"
-                                               IsVisible="{Binding KeyError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                               IsVisible="{Binding HasKeyError}" />
                                   </StackPanel>
                                 </Grid>
 
@@ -479,11 +513,11 @@
                                     <StackPanel Grid.Column="1"
                                                 Orientation="Horizontal"
                                                 Spacing="6"
-                                                IsVisible="{Binding IsDirty}">
+                                                IsVisible="{Binding ShowRowSaveActions}">
                                       <Button Classes="ghost compact"
                                               Content="取消"
                                               Command="{Binding CancelDraftCommand}" />
-                                      <Button Classes="primary compact"
+                                      <Button Classes="ink-primary"
                                               Content="保存"
                                               Command="{Binding SaveDraftCommand}" />
                                     </StackPanel>
@@ -500,25 +534,25 @@
                                              TextWrapping="Wrap" />
                                 </Grid>
 
-                                <!-- Inline Unsaved Guard Banner -->
+                                <!-- Inline Unsaved Guard Banner (full-width inside form, calm ink CTA) -->
                                 <Border IsVisible="{Binding ShowUnsavedGuard}"
                                         Background="{StaticResource WarningSoftBrush}"
                                         BorderBrush="#F3D69A"
                                         BorderThickness="1"
                                         CornerRadius="6"
-                                        Padding="10,7"
-                                        Margin="76,2,0,0">
+                                        Padding="12,7,8,7"
+                                        Margin="0,2,0,0">
                                   <Grid ColumnDefinitions="*,Auto">
                                     <TextBlock Grid.Column="0"
                                                Text="当前连接有未保存修改"
                                                FontSize="12"
                                                Foreground="{StaticResource WarningBrush}"
                                                VerticalAlignment="Center" />
-                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                                       <Button Classes="ghost compact"
                                               Content="放弃修改"
                                               Command="{Binding DiscardAndContinueCommand}" />
-                                      <Button Classes="primary compact"
+                                      <Button Classes="ink-primary"
                                               Content="保存并继续"
                                               Command="{Binding SaveAndContinueCommand}" />
                                     </StackPanel>
@@ -527,19 +561,19 @@
                               </StackPanel>
                             </Border>
                           </StackPanel>
-                        </Border>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                </StackPanel>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </Border>
               </Border>
             </StackPanel>
           </Grid>
         </ScrollViewer>
-
-        <!-- Unified Feedback Pill (bottom: 44px, pure text for normal/success, dot only for warning/danger) -->
-        <controls:FeedbackPill x:Name="Feedback" />
       </Grid>
+
+      <!-- Unified Feedback Pill (anchored to root window bottom: strictly 44px above window bottom edge) -->
+      <controls:FeedbackPill x:Name="Feedback" Grid.Row="0" Grid.RowSpan="2" />
     </Grid>
   </Border>
 </Window>

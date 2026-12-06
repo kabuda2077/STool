@@ -23,12 +23,13 @@ public sealed class LanTransferRowViewModel
     private static readonly IBrush NeutralSoft = new SolidColorBrush(Color.Parse("#EFEFF3"));
     private static readonly IBrush NeutralText = new SolidColorBrush(Color.Parse("#666672"));
 
-    public LanTransferRowViewModel(LanTransferSnapshot snap, bool isPhoneConnected)
+    public LanTransferRowViewModel(LanTransferSnapshot snap, bool isPhoneConnected, bool showTopDivider = false)
     {
         Snapshot = snap;
         Id = snap.Id;
         DisplayName = snap.DisplayName;
         SavedPath = snap.SavedPath;
+        ShowTopDivider = showTopDivider;
         ProgressPercent = snap.ProgressRatio * 100.0;
         IsActive = snap.Status == LanTransferStatus.Active;
         IsWaiting = snap.Status == LanTransferStatus.Waiting;
@@ -57,6 +58,7 @@ public sealed class LanTransferRowViewModel
     public string Id { get; }
     public string DisplayName { get; }
     public string? SavedPath { get; }
+    public bool ShowTopDivider { get; }
     public double ProgressPercent { get; }
     public bool IsActive { get; }
     public bool IsWaiting { get; }
@@ -92,8 +94,8 @@ public sealed partial class LanTransferViewModel : ObservableObject
 {
     private static readonly IBrush SuccessSoft = new SolidColorBrush(Color.Parse("#ECFDF3"));
     private static readonly IBrush SuccessBrush = new SolidColorBrush(Color.Parse("#15803D"));
-    private static readonly IBrush AccentSoft = new SolidColorBrush(Color.Parse("#EDF5FD"));
-    private static readonly IBrush AccentText = new SolidColorBrush(Color.Parse("#0055AD"));
+    private static readonly IBrush WarningSoft = new SolidColorBrush(Color.Parse("#FFFBEB"));
+    private static readonly IBrush WarningBrush = new SolidColorBrush(Color.Parse("#B45309"));
     private static readonly IBrush DangerSoft = new SolidColorBrush(Color.Parse("#FEF2F2"));
     private static readonly IBrush DangerBrush = new SolidColorBrush(Color.Parse("#C9372C"));
 
@@ -140,8 +142,8 @@ public sealed partial class LanTransferViewModel : ObservableObject
     public string RememberedDevicesText => $"已记住 {RememberedDevices} 台设备";
 
     public string StatusBadgeText => IsStartFailed ? "启动失败" : IsPhoneOnline ? "手机在线" : "等待扫码";
-    public IBrush StatusBadgeBg => IsStartFailed ? DangerSoft : IsPhoneOnline ? SuccessSoft : AccentSoft;
-    public IBrush StatusBadgeFg => IsStartFailed ? DangerBrush : IsPhoneOnline ? SuccessBrush : AccentText;
+    public IBrush StatusBadgeBg => IsStartFailed ? DangerSoft : IsPhoneOnline ? SuccessSoft : WarningSoft;
+    public IBrush StatusBadgeFg => IsStartFailed ? DangerBrush : IsPhoneOnline ? SuccessBrush : WarningBrush;
 
     public async Task EnsureStartedAsync()
     {
@@ -281,15 +283,16 @@ public sealed partial class LanTransferViewModel : ObservableObject
             : snap.PairCode;
 
         WaitingRows.Clear();
-        foreach (var w in snap.WaitingTransfers)
+        for (var i = 0; i < snap.WaitingTransfers.Count; i++)
         {
-            WaitingRows.Add(new LanTransferRowViewModel(w, IsPhoneOnline));
+            WaitingRows.Add(new LanTransferRowViewModel(snap.WaitingTransfers[i], IsPhoneOnline, showTopDivider: i > 0));
         }
 
         UnifiedQueueRows.Clear();
-        foreach (var a in snap.ActiveTransfers) UnifiedQueueRows.Add(new LanTransferRowViewModel(a, IsPhoneOnline));
-        foreach (var w in snap.WaitingTransfers) UnifiedQueueRows.Add(new LanTransferRowViewModel(w, IsPhoneOnline));
-        foreach (var h in snap.HistoryTransfers) UnifiedQueueRows.Add(new LanTransferRowViewModel(h, IsPhoneOnline));
+        var unifiedIdx = 0;
+        foreach (var a in snap.ActiveTransfers) UnifiedQueueRows.Add(new LanTransferRowViewModel(a, IsPhoneOnline, showTopDivider: unifiedIdx++ > 0));
+        foreach (var w in snap.WaitingTransfers) UnifiedQueueRows.Add(new LanTransferRowViewModel(w, IsPhoneOnline, showTopDivider: unifiedIdx++ > 0));
+        foreach (var h in snap.HistoryTransfers) UnifiedQueueRows.Add(new LanTransferRowViewModel(h, IsPhoneOnline, showTopDivider: unifiedIdx++ > 0));
 
         OnPropertyChanged(nameof(ShowActionBar));
         OnPropertyChanged(nameof(ShowToolbarQrButton));

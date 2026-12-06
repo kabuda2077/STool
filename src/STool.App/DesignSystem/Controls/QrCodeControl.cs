@@ -24,6 +24,11 @@ public sealed class QrCodeControl : Control
         AffectsRender<QrCodeControl>(PayloadProperty, ForegroundProperty);
     }
 
+    public QrCodeControl()
+    {
+        RenderOptions.SetEdgeMode(this, EdgeMode.Aliased);
+    }
+
     public string? Payload
     {
         get => GetValue(PayloadProperty);
@@ -63,30 +68,35 @@ public sealed class QrCodeControl : Control
         base.Render(context);
         if (_matrix is null || _matrix.Count == 0) return;
 
-        // Trim standard 4-module quiet zone to 1 module so the QR fills its 116x116 optical frame cleanly.
+        // Trim standard 4-module quiet zone since the QR sits inside generous white card whitespace,
+        // letting integer pixel-snapped modules fill ~110-116dp crisply at 150% DPI.
         var total = _matrix.Count;
-        var trim = total > 12 ? 3 : 0;
+        var trim = total > 12 ? 4 : 0;
         var count = total - trim * 2;
         if (count <= 0) return;
 
         var size = Math.Min(Bounds.Width, Bounds.Height);
         if (size <= 0) return;
 
-        var cell = size / count;
-        var offsetX = (Bounds.Width - size) * 0.5;
-        var offsetY = (Bounds.Height - size) * 0.5;
+        // Snap module boundaries to exact physical device pixels so 125%/150% DPI renders zero gray anti-aliased fringe.
+        var scale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1.0;
+        var physSize = Math.Floor(size * scale);
+        var physCell = Math.Max(1.0, Math.Floor(physSize / count));
+        var snappedSize = (physCell * count) / scale;
+        var offsetX = Math.Floor(((Bounds.Width - snappedSize) * 0.5) * scale) / scale;
+        var offsetY = Math.Floor(((Bounds.Height - snappedSize) * 0.5) * scale) / scale;
+        var cellDip = physCell / scale;
 
         for (var r = 0; r < count; r++)
         {
             var row = _matrix[r + trim];
+            var y0 = offsetY + r * cellDip;
             for (var c = 0; c < count; c++)
             {
                 if (row[c + trim])
                 {
-                    var x = offsetX + c * cell;
-                    var y = offsetY + r * cell;
-                    // +0.25 overlap prevents hair-thin subpixel seams on fractional DPI (125%/150%).
-                    context.DrawRectangle(Foreground, null, new Rect(x, y, cell + 0.25, cell + 0.25));
+                    var x0 = offsetX + c * cellDip;
+                    context.DrawRectangle(Foreground, null, new Rect(x0, y0, cellDip, cellDip));
                 }
             }
         }

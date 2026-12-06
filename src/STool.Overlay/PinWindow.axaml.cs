@@ -36,7 +36,7 @@ public partial class PinWindow : Window
         ApplyZoom();
 
         Position = new PixelPoint(
-            initialPosition.X - (int)Math.Round(16 * pixelScale),
+            initialPosition.X - (int)Math.Round(18 * pixelScale),
             initialPosition.Y - (int)Math.Round(12 * pixelScale));
 
         RootHost.PointerEntered += (_, _) => HoverBar.Opacity = 1;
@@ -89,7 +89,10 @@ public partial class PinWindow : Window
     private void OnToggleTopmostClick(object? sender, RoutedEventArgs e)
     {
         Topmost = !Topmost;
-        PinToggleBtn.Opacity = Topmost ? 1.0 : 0.48;
+        PinIcon.IsFilled = Topmost;
+        PinIcon.RotationAngle = Topmost ? 45.0 : 0.0;
+        PinToggleBtn.Opacity = Topmost ? 1.0 : 0.62;
+        ToolTip.SetTip(PinToggleBtn, Topmost ? "取消置顶" : "保持置顶");
     }
 
     private void OnCloseClick(object? sender, RoutedEventArgs e) => Close();

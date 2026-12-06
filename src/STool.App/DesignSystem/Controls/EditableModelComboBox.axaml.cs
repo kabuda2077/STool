@@ -1,6 +1,7 @@
 using System.Collections.Specialized;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -22,10 +23,19 @@ public partial class EditableModelComboBox : UserControl
         AvaloniaProperty.Register<EditableModelComboBox, IEnumerable<string>?>(nameof(Suggestions));
 
     private INotifyCollectionChanged? _subscribedCollection;
+    private readonly List<(Button Button, string Value)> _optionButtons = [];
+    private int _highlightedIndex = -1;
 
     public EditableModelComboBox()
     {
         InitializeComponent();
+        DropPopup.Opened += (_, _) => ChevronIcon.RotationAngle = 180.0;
+        DropPopup.Closed += (_, _) =>
+        {
+            ChevronIcon.RotationAngle = 0.0;
+            _highlightedIndex = -1;
+        };
+        InputBox.KeyDown += OnInputKeyDown;
     }
 
     public string Text
@@ -90,9 +100,61 @@ public partial class EditableModelComboBox : UserControl
         DropPopup.IsOpen = true;
     }
 
+    private void OnInputKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && DropPopup.IsOpen)
+        {
+            e.Handled = true;
+            DropPopup.IsOpen = false;
+            return;
+        }
+
+        if (e.Key == Key.Down)
+        {
+            e.Handled = true;
+            if (!DropPopup.IsOpen)
+            {
+                RebuildOptions();
+                DropPopup.IsOpen = true;
+            }
+            if (_optionButtons.Count > 0)
+            {
+                var next = _highlightedIndex < 0 ? 0 : (_highlightedIndex + 1) % _optionButtons.Count;
+                SetHighlight(next);
+            }
+        }
+        else if (e.Key == Key.Up && DropPopup.IsOpen && _optionButtons.Count > 0)
+        {
+            e.Handled = true;
+            var next = _highlightedIndex < 0 ? _optionButtons.Count - 1 : (_highlightedIndex - 1 + _optionButtons.Count) % _optionButtons.Count;
+            SetHighlight(next);
+        }
+        else if (e.Key == Key.Enter && DropPopup.IsOpen && _highlightedIndex >= 0 && _highlightedIndex < _optionButtons.Count)
+        {
+            e.Handled = true;
+            Text = _optionButtons[_highlightedIndex].Value;
+            DropPopup.IsOpen = false;
+        }
+    }
+
+    private void SetHighlight(int index)
+    {
+        _highlightedIndex = index;
+        for (var i = 0; i < _optionButtons.Count; i++)
+        {
+            _optionButtons[i].Button.Classes.Set("keyboard-focus", i == index);
+        }
+        if (index >= 0 && index < _optionButtons.Count)
+        {
+            _optionButtons[index].Button.BringIntoView();
+        }
+    }
+
     private void RebuildOptions()
     {
         OptionsPanel.Children.Clear();
+        _optionButtons.Clear();
+        _highlightedIndex = -1;
         var list = Suggestions?.Where(s => !string.IsNullOrWhiteSpace(s)).Distinct(StringComparer.OrdinalIgnoreCase).ToList() ?? [];
 
         if (list.Count == 0)
@@ -110,8 +172,9 @@ public partial class EditableModelComboBox : UserControl
         var checkGeom = this.TryFindResource("IconCheck", out var g) && g is Geometry geom ? geom : null;
         var accentBrush = this.TryFindResource("AccentBrush", out var ab) && ab is IBrush abr ? abr : Brushes.DodgerBlue;
 
-        foreach (var item in list)
+        for (var idx = 0; idx < list.Count; idx++)
         {
+            var item = list[idx];
             var isSelected = string.Equals(item, Text?.Trim(), StringComparison.OrdinalIgnoreCase);
 
             var rowGrid = new Grid
@@ -156,6 +219,7 @@ public partial class EditableModelComboBox : UserControl
             if (isSelected)
             {
                 btn.Classes.Add("selected");
+                _highlightedIndex = idx;
             }
 
             var captured = item;
@@ -165,6 +229,7 @@ public partial class EditableModelComboBox : UserControl
                 DropPopup.IsOpen = false;
             };
 
+            _optionButtons.Add((btn, item));
             OptionsPanel.Children.Add(btn);
         }
     }

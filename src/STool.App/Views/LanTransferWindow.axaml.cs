@@ -36,6 +36,8 @@ public partial class LanTransferWindow : Window
         AddHandler(DragDrop.DragEnterEvent, OnDragEnter);
         AddHandler(DragDrop.DragLeaveEvent, OnDragLeave);
         AddHandler(DragDrop.DropEvent, OnDrop);
+        QrPopover.Opened += (_, _) => QrPopoverTrigger.Classes.Set("active", true);
+        QrPopover.Closed += (_, _) => QrPopoverTrigger.Classes.Set("active", false);
         Closing += OnWindowClosing;
     }
 

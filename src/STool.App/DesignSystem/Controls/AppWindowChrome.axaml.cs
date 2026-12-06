@@ -115,6 +115,15 @@ public partial class AppWindowChrome : UserControl
             RaisePropertyChanged(PinTooltipProperty, oldVal ? "取消置顶" : "窗口置顶", newVal ? "取消置顶" : "窗口置顶");
             RaisePropertyChanged(PinForegroundProperty, oldVal ? PinnedBrush : UnpinnedBrush, newVal ? PinnedBrush : UnpinnedBrush);
 
+            if (newVal)
+            {
+                PinButton.Foreground = PinnedBrush;
+            }
+            else
+            {
+                PinButton.ClearValue(Button.ForegroundProperty);
+            }
+
             if (TopLevel.GetTopLevel(this) is Window win)
             {
                 win.Topmost = newVal;

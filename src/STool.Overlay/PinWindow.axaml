@@ -32,12 +32,12 @@
     </Style>
   </Window.Styles>
 
-  <Grid x:Name="RootHost" Margin="16,12,16,20" Background="Transparent">
-    <Border CornerRadius="6"
+  <Grid x:Name="RootHost" Margin="18,12,18,26" Background="Transparent">
+    <Border CornerRadius="10"
             BorderBrush="#3818181D"
             BorderThickness="1"
             BoxShadow="0 8 18 0 #3018181D">
-      <Border CornerRadius="5" ClipToBounds="True">
+      <Border CornerRadius="9" ClipToBounds="True">
         <Grid>
           <Image x:Name="PinImage" Stretch="Fill" />
 
@@ -59,11 +59,15 @@
               <Button x:Name="PinToggleBtn"
                       Classes="pin-hud-btn"
                       Click="OnToggleTopmostClick"
-                      ToolTip.Tip="切换置顶">
-                <overlay:OverlayIcon PathData="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1Z"
+                      ToolTip.Tip="取消置顶">
+                <overlay:OverlayIcon x:Name="PinIcon"
+                                     PathData="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1Z"
+                                     SecondaryPathData="M12 17v5"
                                      StrokeBrush="#FFFFFF"
-                                     Size="13"
-                                     StrokeWidth="1.7" />
+                                     Size="12"
+                                     StrokeWidth="1.75"
+                                     IsFilled="True"
+                                     RotationAngle="45" />
               </Button>
               <Button Classes="pin-hud-btn"
                       Click="OnCloseClick"

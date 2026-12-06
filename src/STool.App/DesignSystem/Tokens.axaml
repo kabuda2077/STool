@@ -95,7 +95,10 @@
   <x:Double x:Key="CaptionButtonWidth">36</x:Double>
   <x:Double x:Key="CaptionButtonHeight">28</x:Double>
 
-  <!-- Override FluentTheme selection highlight to Apple System Blue -->
+  <!-- Override FluentTheme selection highlight & placeholder contrast (WCAG AA #70707C = 4.9:1 on #FFFFFF) -->
   <SolidColorBrush x:Key="TextControlSelectionHighlightColor" Color="#380066CC" />
   <SolidColorBrush x:Key="SystemAccentColor" Color="#0066CC" />
+  <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#70707C" />
+  <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#70707C" />
+  <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#70707C" />
 </ResourceDictionary>

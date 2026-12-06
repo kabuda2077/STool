@@ -83,6 +83,7 @@ public sealed partial class AiConnectionItemViewModel : ObservableObject
     [ObservableProperty] private bool _isBusy;
     [ObservableProperty] private bool _isKeyVisible;
     [ObservableProperty] private bool _canDelete = true;
+    [ObservableProperty] private bool _showTopDivider;
 
     [ObservableProperty] private string _draftPresetId = AiPresetCatalog.CustomId;
     [ObservableProperty] private string _draftName = string.Empty;
@@ -99,6 +100,16 @@ public sealed partial class AiConnectionItemViewModel : ObservableObject
     public bool IsCustomPreset => string.Equals(DraftPresetId, AiPresetCatalog.CustomId, StringComparison.OrdinalIgnoreCase);
     public string VisionPlaceholder => AiPresetCatalog.GetById(DraftPresetId).VisionPlaceholder;
     public char? PasswordChar => IsKeyVisible ? null : '•';
+    public bool IsKeyHidden => !IsKeyVisible;
+    public double ChevronRotation => IsExpanded ? 180.0 : 0.0;
+    public bool HasUrlError => !string.IsNullOrEmpty(UrlError);
+    public bool HasKeyError => !string.IsNullOrEmpty(KeyError);
+    public bool ShowRowSaveActions => IsDirty && !ShowUnsavedGuard;
+
+    partial void OnIsExpandedChanged(bool value) => OnPropertyChanged(nameof(ChevronRotation));
+    partial void OnUrlErrorChanged(string? value) => OnPropertyChanged(nameof(HasUrlError));
+    partial void OnKeyErrorChanged(string? value) => OnPropertyChanged(nameof(HasKeyError));
+    partial void OnShowUnsavedGuardChanged(bool value) => OnPropertyChanged(nameof(ShowRowSaveActions));
 
     public string DisplayName => string.IsNullOrWhiteSpace(_savedProfile.Name)
         ? AiPresetCatalog.GetById(_savedProfile.PresetId).Name
@@ -200,7 +211,11 @@ public sealed partial class AiConnectionItemViewModel : ObservableObject
         if (!_isLoadingDraft) RecomputeDirty();
     }
 
-    partial void OnIsKeyVisibleChanged(bool value) => OnPropertyChanged(nameof(PasswordChar));
+    partial void OnIsKeyVisibleChanged(bool value)
+    {
+        OnPropertyChanged(nameof(PasswordChar));
+        OnPropertyChanged(nameof(IsKeyHidden));
+    }
 
     partial void OnIsDirtyChanged(bool value)
     {
@@ -209,6 +224,7 @@ public sealed partial class AiConnectionItemViewModel : ObservableObject
             ShowUnsavedGuard = false;
         }
 
+        OnPropertyChanged(nameof(ShowRowSaveActions));
         NotifySummaryChanged();
     }
 

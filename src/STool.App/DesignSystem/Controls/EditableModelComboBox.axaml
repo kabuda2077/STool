@@ -13,39 +13,43 @@
 
     <Button x:Name="ToggleBtn"
             Classes="icon-btn"
-            Width="28"
-            Height="28"
+            Width="24"
+            Height="24"
+            CornerRadius="4"
             HorizontalAlignment="Right"
             VerticalAlignment="Center"
-            Margin="0,0,2,0"
+            Margin="0,0,4,0"
             Click="OnToggleClick"
             IsTabStop="False">
-      <controls:LucideIcon Data="{StaticResource IconChevronDown}"
+      <controls:LucideIcon x:Name="ChevronIcon"
+                           Data="{StaticResource IconChevronDown}"
                            IconSize="13"
-                           StrokeWidth="1.65"
-                           Foreground="{StaticResource TextFaintBrush}" />
+                           StrokeWidth="1.65" />
     </Button>
 
     <Popup x:Name="DropPopup"
            PlacementTarget="{Binding ElementName=InputBox}"
            Placement="BottomEdgeAlignedLeft"
-           VerticalOffset="4"
+           HorizontalOffset="-16"
+           VerticalOffset="-2"
            IsLightDismissEnabled="True"
            WindowManagerAddShadowHint="False">
-      <Border x:Name="PopupCard"
-              MinWidth="{Binding Bounds.Width, ElementName=InputBox}"
-              MaxWidth="360"
-              MaxHeight="240"
-              Background="{StaticResource BgSurfaceBrush}"
-              BorderBrush="{StaticResource BorderBrushDefault}"
-              BorderThickness="1"
-              CornerRadius="10"
-              Padding="4"
-              BoxShadow="0 8 24 0 #1A18181D">
-        <ScrollViewer HorizontalScrollBarVisibility="Disabled"
-                      VerticalScrollBarVisibility="Auto">
-          <StackPanel x:Name="OptionsPanel" Spacing="2" />
-        </ScrollViewer>
+      <Border Padding="16,6,16,24" Background="Transparent">
+        <Border x:Name="PopupCard"
+                MinWidth="{Binding Bounds.Width, ElementName=InputBox}"
+                MaxWidth="360"
+                MaxHeight="240"
+                Background="{StaticResource BgSurfaceBrush}"
+                BorderBrush="{StaticResource BorderBrushDefault}"
+                BorderThickness="1"
+                CornerRadius="10"
+                Padding="3"
+                BoxShadow="0 8 20 0 #1A18181D">
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                        VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="OptionsPanel" Spacing="2" />
+          </ScrollViewer>
+        </Border>
       </Border>
     </Popup>
   </Grid>

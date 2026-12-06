@@ -50,6 +50,16 @@ public partial class App : Application
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
+
+        // FluentTheme sets inline Opacity="0.5" on TextBox PART_Watermark, dropping #70707C to #B8B8BE (1.97:1).
+        // Override to 1.0 on template application so all placeholders render at true WCAG AA #70707C (4.9:1).
+        TextBox.TemplateAppliedEvent.AddClassHandler<TextBox>((_, e) =>
+        {
+            if (e.NameScope.Find<TextBlock>("PART_Watermark") is { } watermark)
+            {
+                watermark.Opacity = 1.0;
+            }
+        });
     }
 
     public override void OnFrameworkInitializationCompleted()

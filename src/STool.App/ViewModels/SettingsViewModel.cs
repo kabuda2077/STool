@@ -479,9 +479,10 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     private void UpdateDeletePermissions()
     {
-        foreach (var item in AiConnections)
+        for (var i = 0; i < AiConnections.Count; i++)
         {
-            item.CanDelete = true;
+            AiConnections[i].CanDelete = true;
+            AiConnections[i].ShowTopDivider = i > 0;
         }
     }
 

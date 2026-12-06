@@ -149,7 +149,7 @@ public sealed class ScreenshotCanvas : Control
         var h = 22.0;
 
         var bx = sel.X;
-        var by = sel.Y >= h + 8 ? sel.Y - h - 6 : Math.Min(logicalH - h - 6, sel.Y + 6);
+        var by = sel.Y >= h + 12 ? sel.Y - h - 10 : Math.Min(logicalH - h - 6, sel.Y + 6);
 
         ctx.DrawRectangle(BadgeBg, null, new RoundedRect(new Rect(bx, by, w, h), 6));
         ctx.DrawText(ft, new Point(bx + 7, by + (h - ft.Height) / 2.0));
@@ -181,9 +181,9 @@ public sealed class ScreenshotCanvas : Control
         oy = Math.Clamp(oy, 8, Math.Max(8, logicalH - totalH - 8));
 
         var outer = new Rect(ox, oy, boxW, totalH);
-        ctx.DrawRectangle(new SolidColorBrush(Color.FromArgb(238, 24, 24, 29)), new Pen(Brushes.White, 1), new RoundedRect(outer, 8));
+        ctx.DrawRectangle(new SolidColorBrush(Color.FromArgb(238, 24, 24, 29)), new Pen(Brushes.White, 1), new RoundedRect(outer, 10));
 
-        using (ctx.PushClip(new RoundedRect(new Rect(ox, oy, boxW, boxW), 8, 8, 0, 0)))
+        using (ctx.PushClip(new RoundedRect(new Rect(ox, oy, boxW, boxW), 9, 9, 0, 0)))
         {
             for (var dy = -half; dy <= half; dy++)
             {

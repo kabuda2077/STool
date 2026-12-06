@@ -15,7 +15,7 @@
   <Window.Styles>
     <Style Selector="Button.quicklook-hud-btn">
       <Setter Property="Height" Value="28" />
-      <Setter Property="Padding" Value="10,0" />
+      <Setter Property="Padding" Value="8,0" />
       <Setter Property="CornerRadius" Value="6" />
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Background" Value="Transparent" />
@@ -71,7 +71,7 @@
                       Height="14"
                       Background="#33FFFFFF"
                       VerticalAlignment="Center"
-                      Margin="0,0,6,0" />
+                      Margin="0,0,2,0" />
               <Button Classes="quicklook-hud-btn"
                       Content="复制"
                       Click="OnCopyClick" />

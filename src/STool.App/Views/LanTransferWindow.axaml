@@ -22,20 +22,21 @@
       <controls:AppWindowChrome x:Name="WindowChrome"
                                 Grid.Row="0"
                                 BarHeight="44"
-                                LeftPadding="12,0,0,0"
+                                LeftPadding="8,0,0,0"
                                 ShowPinButton="True"
                                 ShowMaximizeButton="True">
         <controls:AppWindowChrome.StatusBadgeContent>
           <Border Height="22"
                   Padding="8,0"
-                  CornerRadius="11"
+                  CornerRadius="6"
                   Background="{Binding StatusBadgeBg}"
                   IsHitTestVisible="False">
             <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-              <Ellipse Width="6" Height="6" Fill="{Binding StatusBadgeFg}" />
+              <Ellipse Width="6" Height="6" Fill="{Binding StatusBadgeFg}" VerticalAlignment="Center" />
               <TextBlock Text="{Binding StatusBadgeText}"
                          FontSize="11.5"
-                         Foreground="{Binding StatusBadgeFg}" />
+                         Foreground="{Binding StatusBadgeFg}"
+                         VerticalAlignment="Center" />
             </StackPanel>
           </Border>
         </controls:AppWindowChrome.StatusBadgeContent>
@@ -44,16 +45,16 @@
       <!-- Canvas Action Bar (1 row; hidden ONLY in State 4 Start Failed) -->
       <Grid Grid.Row="1"
             ColumnDefinitions="*,Auto"
-            Margin="10,0,8,8"
+            Margin="8,0,8,8"
             IsVisible="{Binding ShowActionBar}">
 
         <!-- Left: Receive Directory -->
-        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
           <TextBlock Text="接收目录"
                      FontSize="12"
                      Foreground="{StaticResource TextMutedBrush}"
                      VerticalAlignment="Center" />
-          <Button Classes="ghost compact"
+          <Button Classes="ghost compact on-canvas"
                   Padding="6,0"
                   MaxWidth="240"
                   ToolTip.Tip="{Binding ReceiveDirectoryFull}"
@@ -77,87 +78,94 @@
                     Click="OnToggleQrPopoverClick">
               <controls:LucideIcon Data="{StaticResource IconQr}"
                                    IconSize="14"
-                                   StrokeWidth="1.65"
-                                   Foreground="{StaticResource TextPrimaryBrush}" />
+                                   StrokeWidth="1.65" />
             </Button>
 
-            <!-- On-demand QR Popover (State 3 only) -->
+            <!-- On-demand QR Popover (State 3 only; transparent shadow host avoids clipping) -->
             <Popup x:Name="QrPopover"
                    PlacementTarget="{Binding ElementName=QrPopoverTrigger}"
                    Placement="BottomEdgeAlignedRight"
-                   VerticalOffset="6"
+                   HorizontalOffset="16"
+                   VerticalOffset="-2"
                    IsLightDismissEnabled="True"
                    WindowManagerAddShadowHint="False">
-              <Border Width="236"
-                      Background="{StaticResource BgSurfaceBrush}"
-                      BorderBrush="{StaticResource BorderBrushDefault}"
-                      BorderThickness="1"
-                      CornerRadius="12"
-                      BoxShadow="0 10 28 0 #2418181D"
-                      ClipToBounds="True">
-                <StackPanel>
-                  <StackPanel Margin="16,16,16,14" Spacing="10" HorizontalAlignment="Center">
-                    <controls:QrCodeControl Width="116"
-                                            Height="116"
-                                            Payload="{Binding PairUrl}"
-                                            HorizontalAlignment="Center" />
+              <Border Padding="16,6,16,24" Background="Transparent">
+                <Border Width="236"
+                        Background="{StaticResource BgSurfaceBrush}"
+                        BorderBrush="{StaticResource BorderBrushDefault}"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        BoxShadow="0 8 22 0 #2218181D">
+                  <Border CornerRadius="9" ClipToBounds="True">
+                    <StackPanel>
+                      <StackPanel Margin="16,16,16,12" Spacing="8" HorizontalAlignment="Center">
+                        <controls:QrCodeControl Width="116"
+                                                Height="116"
+                                                Payload="{Binding PairUrl}"
+                                                HorizontalAlignment="Center" />
 
-                    <!-- Optically centered 6-digit pair code with refresh icon absolutely placed on right -->
-                    <Grid Width="170" HorizontalAlignment="Center">
-                      <TextBlock Text="{Binding PairCodeDisplay}"
-                                 FontSize="20"
-                                 FontWeight="Bold"
-                                 Foreground="{StaticResource TextPrimaryBrush}"
-                                 HorizontalAlignment="Center"
-                                 VerticalAlignment="Center" />
-                      <Button Classes="icon-btn"
-                              Width="24"
-                              Height="24"
-                              HorizontalAlignment="Right"
-                              VerticalAlignment="Center"
-                              ToolTip.Tip="刷新配对码"
-                              Command="{Binding RefreshPairCodeCommand}">
-                        <controls:LucideIcon Data="{StaticResource IconRefresh}"
-                                             IconSize="13"
-                                             StrokeWidth="1.7"
-                                             Foreground="{StaticResource TextMutedBrush}" />
-                      </Button>
-                    </Grid>
+                        <!-- Optically centered 6-digit pair code with refresh icon placed closely on right -->
+                        <Grid ColumnDefinitions="28,Auto,28" HorizontalAlignment="Center">
+                          <TextBlock Grid.Column="1"
+                                     Text="{Binding PairCodeDisplay}"
+                                     FontSize="20"
+                                     FontWeight="Bold"
+                                     LetterSpacing="1.2"
+                                     Foreground="{StaticResource TextPrimaryBrush}"
+                                     HorizontalAlignment="Center"
+                                     VerticalAlignment="Center" />
+                          <Button Grid.Column="2"
+                                  Classes="icon-btn"
+                                  Width="24"
+                                  Height="24"
+                                  Margin="4,0,0,0"
+                                  HorizontalAlignment="Left"
+                                  VerticalAlignment="Center"
+                                  ToolTip.Tip="刷新配对码"
+                                  Command="{Binding RefreshPairCodeCommand}">
+                            <controls:LucideIcon Data="{StaticResource IconRefresh}"
+                                                 IconSize="13"
+                                                 StrokeWidth="1.7" />
+                          </Button>
+                        </Grid>
 
-                    <Button Classes="ghost compact"
-                            HorizontalAlignment="Center"
-                            Height="24"
-                            Padding="8,0"
-                            ToolTip.Tip="点击复制访问地址"
-                            Command="{Binding CopyLanAddressCommand}">
-                      <TextBlock Text="{Binding IpAddressDisplay}"
-                                 FontSize="13.5"
-                                 Foreground="{StaticResource TextSecondaryBrush}" />
-                    </Button>
-                  </StackPanel>
+                        <Button Classes="ghost compact"
+                                HorizontalAlignment="Center"
+                                Height="24"
+                                Padding="8,0"
+                                ToolTip.Tip="点击复制访问地址"
+                                Command="{Binding CopyLanAddressCommand}">
+                          <TextBlock Text="{Binding IpAddressDisplay}"
+                                     FontSize="13.5"
+                                     Foreground="{StaticResource TextSecondaryBrush}" />
+                        </Button>
+                      </StackPanel>
 
-                  <!-- Remembered devices footer: ONLY shown when RememberedDevices >= 1 -->
-                  <Border IsVisible="{Binding ShowRememberedFooter}"
-                          Background="{StaticResource BgSubtleBrush}"
-                          BorderBrush="{StaticResource DividerBrush}"
-                          BorderThickness="0,1,0,0"
-                          Padding="12,8">
-                    <Grid ColumnDefinitions="*,Auto">
-                      <TextBlock Grid.Column="0"
-                                 Text="{Binding RememberedDevicesText}"
-                                 FontSize="12"
-                                 Foreground="{StaticResource TextMutedBrush}"
-                                 VerticalAlignment="Center" />
-                      <controls:InlineConfirmButton Grid.Column="1"
-                                                    Classes="danger-confirm"
-                                                    Height="24"
-                                                    Padding="8,0"
-                                                    DefaultText="吊销"
-                                                    ConfirmText="确认吊销？"
-                                                    ConfirmedCommand="{Binding RevokeRememberedDevicesCommand}" />
-                    </Grid>
+                      <!-- Remembered devices footer: ONLY shown when RememberedDevices >= 1 -->
+                      <Border IsVisible="{Binding ShowRememberedFooter}"
+                              Background="{StaticResource BgSubtleBrush}"
+                              BorderBrush="{StaticResource DividerBrush}"
+                              BorderThickness="0,1,0,0"
+                              CornerRadius="0,0,9,9"
+                              Padding="12,8">
+                        <Grid ColumnDefinitions="*,Auto">
+                          <TextBlock Grid.Column="0"
+                                     Text="{Binding RememberedDevicesText}"
+                                     FontSize="12"
+                                     Foreground="{StaticResource TextMutedBrush}"
+                                     VerticalAlignment="Center" />
+                          <controls:InlineConfirmButton Grid.Column="1"
+                                                        Classes="danger-confirm"
+                                                        Height="24"
+                                                        Padding="8,0"
+                                                        DefaultText="吊销"
+                                                        ConfirmText="确认吊销？"
+                                                        ConfirmedCommand="{Binding RevokeRememberedDevicesCommand}" />
+                        </Grid>
+                      </Border>
+                    </StackPanel>
                   </Border>
-                </StackPanel>
+                </Border>
               </Border>
             </Popup>
           </Grid>
@@ -173,151 +181,52 @@
 
       <!-- Main Full-Height Pure-White Card (NO bottom bar, NO manual stop button, full drag-and-drop) -->
       <Grid Grid.Row="2" Margin="8,0,8,8">
-        <Border x:Name="DropCard" Classes="card" ClipToBounds="True">
-          <Grid>
+        <Border x:Name="DropCard" Classes="card">
+          <Border CornerRadius="11" ClipToBounds="True">
+            <Grid>
 
-            <!-- STATE 4: Start Failed / Port Conflict -->
-            <controls:StatePanel Title="局域网服务启动失败"
-                                 Description="{Binding StartErrorMessage}"
-                                 IsVisible="{Binding IsStartFailed}">
-              <controls:StatePanel.ActionsContent>
-                <Button Classes="primary compact"
-                        Content="自动换端口并重试"
-                        Command="{Binding RetryStartWithNewPortCommand}" />
-              </controls:StatePanel.ActionsContent>
-            </controls:StatePanel>
+              <!-- STATE 4: Start Failed / Port Conflict -->
+              <controls:StatePanel Title="局域网服务启动失败"
+                                   Description="{Binding StartErrorMessage}"
+                                   IsVisible="{Binding IsStartFailed}">
+                <controls:StatePanel.ActionsContent>
+                  <Button Classes="primary"
+                          Content="自动换端口并重试"
+                          Command="{Binding RetryStartWithNewPortCommand}" />
+                </controls:StatePanel.ActionsContent>
+              </controls:StatePanel>
 
-            <!-- STATE 1: Waiting for QR Scan (unconnected + no queued files) -->
-            <StackPanel HorizontalAlignment="Center"
-                        VerticalAlignment="Center"
-                        Spacing="12"
-                        IsVisible="{Binding ShowWaitingEmptyState}">
-              <controls:QrCodeControl Width="116"
-                                      Height="116"
-                                      Payload="{Binding PairUrl}"
-                                      HorizontalAlignment="Center" />
-
-              <Grid Width="196" HorizontalAlignment="Center">
-                <TextBlock Text="{Binding PairCodeDisplay}"
-                           FontSize="22"
-                           FontWeight="Bold"
-                           Foreground="{StaticResource TextPrimaryBrush}"
-                           HorizontalAlignment="Center"
-                           VerticalAlignment="Center" />
-                <Button Classes="icon-btn"
-                        Width="26"
-                        Height="26"
-                        HorizontalAlignment="Right"
-                        VerticalAlignment="Center"
-                        ToolTip.Tip="刷新配对码"
-                        Command="{Binding RefreshPairCodeCommand}">
-                  <controls:LucideIcon Data="{StaticResource IconRefresh}"
-                                       IconSize="13.5"
-                                       StrokeWidth="1.7"
-                                       Foreground="{StaticResource TextMutedBrush}" />
-                </Button>
-              </Grid>
-
-              <Button Classes="ghost compact"
-                      HorizontalAlignment="Center"
-                      Height="26"
-                      Padding="10,0"
-                      ToolTip.Tip="点击复制访问地址"
-                      Command="{Binding CopyLanAddressCommand}">
-                <TextBlock Text="{Binding IpAddressDisplay}"
-                           FontSize="14"
-                           Foreground="{StaticResource TextSecondaryBrush}" />
-              </Button>
-
-              <TextBlock Text="手机扫码或输入配对码连接，也可直接拖入文件待发"
-                         FontSize="12"
-                         Foreground="{StaticResource TextHintBrush}"
-                         HorizontalAlignment="Center" />
-            </StackPanel>
-
-            <!-- STATE 2: Queued Files + Unconnected (pinned top waiting queue + centered QR below) -->
-            <Grid RowDefinitions="Auto,1,*" IsVisible="{Binding ShowWaitingWithQueueState}">
-              <ScrollViewer Grid.Row="0"
-                            MaxHeight="136"
-                            HorizontalScrollBarVisibility="Disabled"
-                            VerticalScrollBarVisibility="Auto">
-                <ItemsControl ItemsSource="{Binding WaitingRows}">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:LanTransferRowViewModel">
-                      <Border BorderBrush="{StaticResource DividerBrush}"
-                              BorderThickness="0,0,0,1"
-                              Padding="14,10">
-                        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
-                          <Border Grid.Column="0"
-                                  Height="22"
-                                  Padding="8,0"
-                                  CornerRadius="6"
-                                  Background="{Binding BadgeBg}"
-                                  VerticalAlignment="Center">
-                            <TextBlock Text="{Binding BadgeText}"
-                                       FontSize="11.5"
-                                       Foreground="{Binding BadgeFg}"
-                                       VerticalAlignment="Center" />
-                          </Border>
-                          <TextBlock Grid.Column="1"
-                                     Text="{Binding DisplayName}"
-                                     FontSize="13"
-                                     Foreground="{StaticResource TextPrimaryBrush}"
-                                     TextTrimming="CharacterEllipsis"
-                                     VerticalAlignment="Center" />
-                          <TextBlock Grid.Column="2"
-                                     Text="{Binding MetaText}"
-                                     FontSize="12"
-                                     Foreground="{StaticResource TextMutedBrush}"
-                                     VerticalAlignment="Center" />
-                          <Button Grid.Column="3"
-                                  Classes="icon-btn"
-                                  Width="24"
-                                  Height="24"
-                                  ToolTip.Tip="取消待发"
-                                  Click="OnCancelRowClick"
-                                  Tag="{Binding Id}">
-                            <controls:LucideIcon Data="{StaticResource IconXSmall}"
-                                                 IconSize="12"
-                                                 StrokeWidth="1.7"
-                                                 Foreground="{StaticResource TextMutedBrush}" />
-                          </Button>
-                        </Grid>
-                      </Border>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-              </ScrollViewer>
-
-              <Border Grid.Row="1" Background="{StaticResource DividerBrush}" />
-
-              <StackPanel Grid.Row="2"
-                          HorizontalAlignment="Center"
+              <!-- STATE 1: Waiting for QR Scan (unconnected + no queued files) -->
+              <StackPanel HorizontalAlignment="Center"
                           VerticalAlignment="Center"
-                          Spacing="10">
+                          Spacing="10"
+                          IsVisible="{Binding ShowWaitingEmptyState}">
                 <controls:QrCodeControl Width="116"
                                         Height="116"
                                         Payload="{Binding PairUrl}"
                                         HorizontalAlignment="Center" />
 
-                <Grid Width="196" HorizontalAlignment="Center">
-                  <TextBlock Text="{Binding PairCodeDisplay}"
+                <Grid ColumnDefinitions="32,Auto,32" HorizontalAlignment="Center" Margin="0,4,0,0">
+                  <TextBlock Grid.Column="1"
+                             Text="{Binding PairCodeDisplay}"
                              FontSize="22"
                              FontWeight="Bold"
+                             LetterSpacing="1.5"
                              Foreground="{StaticResource TextPrimaryBrush}"
                              HorizontalAlignment="Center"
                              VerticalAlignment="Center" />
-                  <Button Classes="icon-btn"
+                  <Button Grid.Column="2"
+                          Classes="icon-btn"
                           Width="26"
                           Height="26"
-                          HorizontalAlignment="Right"
+                          Margin="6,0,0,0"
+                          HorizontalAlignment="Left"
                           VerticalAlignment="Center"
                           ToolTip.Tip="刷新配对码"
                           Command="{Binding RefreshPairCodeCommand}">
                     <controls:LucideIcon Data="{StaticResource IconRefresh}"
                                          IconSize="13.5"
-                                         StrokeWidth="1.7"
-                                         Foreground="{StaticResource TextMutedBrush}" />
+                                         StrokeWidth="1.7" />
                   </Button>
                 </Grid>
 
@@ -325,6 +234,7 @@
                         HorizontalAlignment="Center"
                         Height="26"
                         Padding="10,0"
+                        Margin="0,-4,0,0"
                         ToolTip.Tip="点击复制访问地址"
                         Command="{Binding CopyLanAddressCommand}">
                   <TextBlock Text="{Binding IpAddressDisplay}"
@@ -332,35 +242,27 @@
                              Foreground="{StaticResource TextSecondaryBrush}" />
                 </Button>
 
-                <TextBlock Text="手机扫码或输入配对码连接后，即可接收以上文件"
+                <TextBlock Text="手机扫码或输入配对码连接，也可直接拖入文件待发"
                            FontSize="12"
                            Foreground="{StaticResource TextHintBrush}"
                            HorizontalAlignment="Center" />
               </StackPanel>
-            </Grid>
 
-            <!-- STATE 3: Connected Unified Transfer Queue -->
-            <Grid RowDefinitions="*,Auto" IsVisible="{Binding ShowConnectedState}">
-              <TextBlock Grid.Row="0"
-                         Text="手机已连接，拖入文件或文件夹即可发送"
-                         FontSize="12.5"
-                         Foreground="{StaticResource TextHintBrush}"
-                         HorizontalAlignment="Center"
-                         VerticalAlignment="Center"
-                         IsVisible="{Binding ShowConnectedEmptyHint}" />
-
-              <ScrollViewer Grid.Row="0"
-                            IsVisible="{Binding !ShowConnectedEmptyHint}"
-                            HorizontalScrollBarVisibility="Disabled"
-                            VerticalScrollBarVisibility="Auto">
-                <ItemsControl ItemsSource="{Binding UnifiedQueueRows}">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:LanTransferRowViewModel">
-                      <Border BorderBrush="{StaticResource DividerBrush}"
-                              BorderThickness="0,0,0,1"
-                              Padding="14,11">
-                        <StackPanel Spacing="6">
-                          <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+              <!-- STATE 2: Queued Files + Unconnected (pinned top waiting queue + centered QR below, zero double divider) -->
+              <Grid RowDefinitions="Auto,1,*" IsVisible="{Binding ShowWaitingWithQueueState}">
+                <ScrollViewer Grid.Row="0"
+                              MaxHeight="138"
+                              HorizontalScrollBarVisibility="Disabled"
+                              VerticalScrollBarVisibility="Auto">
+                  <ItemsControl ItemsSource="{Binding WaitingRows}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:LanTransferRowViewModel">
+                        <StackPanel>
+                          <Border Classes="row-divider" IsVisible="{Binding ShowTopDivider}" />
+                          <Grid ColumnDefinitions="Auto,*,Auto,26"
+                                ColumnSpacing="10"
+                                MinHeight="46"
+                                Margin="14,0">
                             <Border Grid.Column="0"
                                     Height="22"
                                     Padding="8,0"
@@ -372,93 +274,209 @@
                                          Foreground="{Binding BadgeFg}"
                                          VerticalAlignment="Center" />
                             </Border>
-
                             <TextBlock Grid.Column="1"
                                        Text="{Binding DisplayName}"
                                        FontSize="13"
                                        Foreground="{StaticResource TextPrimaryBrush}"
                                        TextTrimming="CharacterEllipsis"
                                        VerticalAlignment="Center" />
-
                             <TextBlock Grid.Column="2"
                                        Text="{Binding MetaText}"
                                        FontSize="12"
                                        Foreground="{StaticResource TextMutedBrush}"
                                        VerticalAlignment="Center" />
-
-                            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
-                              <Button Classes="icon-btn"
-                                      Width="24"
-                                      Height="24"
-                                      IsVisible="{Binding CanCancel}"
-                                      ToolTip.Tip="取消"
-                                      Click="OnCancelRowClick"
-                                      Tag="{Binding Id}">
-                                <controls:LucideIcon Data="{StaticResource IconXSmall}"
-                                                     IconSize="12"
-                                                     StrokeWidth="1.7"
-                                                     Foreground="{StaticResource TextMutedBrush}" />
-                              </Button>
-                              <Button Classes="icon-btn"
-                                      Width="24"
-                                      Height="24"
-                                      IsVisible="{Binding CanOpenFolder}"
-                                      ToolTip.Tip="打开所在文件夹"
-                                      Click="OnOpenRowFolderClick"
-                                      Tag="{Binding SavedPath}">
-                                <controls:LucideIcon Data="{StaticResource IconFolder}"
-                                                     IconSize="14"
-                                                     StrokeWidth="1.65"
-                                                     Foreground="{StaticResource TextMutedBrush}" />
-                              </Button>
-                            </StackPanel>
+                            <Button Grid.Column="3"
+                                    Classes="icon-btn"
+                                    Width="26"
+                                    Height="26"
+                                    VerticalAlignment="Center"
+                                    ToolTip.Tip="取消待发"
+                                    Click="OnCancelRowClick"
+                                    Tag="{Binding Id}">
+                              <controls:LucideIcon Data="{StaticResource IconClose}"
+                                                   IconSize="13.5"
+                                                   StrokeWidth="1.7" />
+                            </Button>
                           </Grid>
-
-                          <!-- Live Progress Bar for Active Transfers -->
-                          <ProgressBar IsVisible="{Binding IsActive}"
-                                       Minimum="0"
-                                       Maximum="100"
-                                       Value="{Binding ProgressPercent}"
-                                       Height="4"
-                                       CornerRadius="2"
-                                       Background="{StaticResource BgControlBrush}"
-                                       Foreground="{StaticResource AccentBrush}" />
                         </StackPanel>
-                      </Border>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-              </ScrollViewer>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
 
-              <TextBlock Grid.Row="1"
-                         Text="拖入文件或文件夹即可发送"
-                         FontSize="11.5"
-                         Foreground="{StaticResource TextHintBrush}"
-                         HorizontalAlignment="Center"
-                         Margin="0,8,0,10"
-                         IsVisible="{Binding !ShowConnectedEmptyHint}" />
+                <Border Grid.Row="1" Background="{StaticResource DividerBrush}" />
+
+                <StackPanel Grid.Row="2"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Spacing="8">
+                  <controls:QrCodeControl Width="116"
+                                          Height="116"
+                                          Payload="{Binding PairUrl}"
+                                          HorizontalAlignment="Center" />
+
+                  <Grid ColumnDefinitions="32,Auto,32" HorizontalAlignment="Center" Margin="0,2,0,0">
+                    <TextBlock Grid.Column="1"
+                               Text="{Binding PairCodeDisplay}"
+                               FontSize="22"
+                               FontWeight="Bold"
+                               LetterSpacing="1.5"
+                               Foreground="{StaticResource TextPrimaryBrush}"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center" />
+                    <Button Grid.Column="2"
+                            Classes="icon-btn"
+                            Width="26"
+                            Height="26"
+                            Margin="6,0,0,0"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Center"
+                            ToolTip.Tip="刷新配对码"
+                            Command="{Binding RefreshPairCodeCommand}">
+                      <controls:LucideIcon Data="{StaticResource IconRefresh}"
+                                           IconSize="13.5"
+                                           StrokeWidth="1.7" />
+                    </Button>
+                  </Grid>
+
+                  <Button Classes="ghost compact"
+                          HorizontalAlignment="Center"
+                          Height="26"
+                          Padding="10,0"
+                          Margin="0,-4,0,0"
+                          ToolTip.Tip="点击复制访问地址"
+                          Command="{Binding CopyLanAddressCommand}">
+                    <TextBlock Text="{Binding IpAddressDisplay}"
+                               FontSize="14"
+                               Foreground="{StaticResource TextSecondaryBrush}" />
+                  </Button>
+
+                  <TextBlock Text="手机扫码或输入配对码连接后，即可接收以上文件"
+                             FontSize="12"
+                             Foreground="{StaticResource TextHintBrush}"
+                             HorizontalAlignment="Center" />
+                </StackPanel>
+              </Grid>
+
+              <!-- STATE 3: Connected Unified Transfer Queue -->
+              <Grid RowDefinitions="*,Auto" IsVisible="{Binding ShowConnectedState}">
+                <TextBlock Grid.Row="0"
+                           Text="手机已连接，拖入文件或文件夹即可发送"
+                           FontSize="12.5"
+                           Foreground="{StaticResource TextHintBrush}"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           IsVisible="{Binding ShowConnectedEmptyHint}" />
+
+                <ScrollViewer Grid.Row="0"
+                              IsVisible="{Binding !ShowConnectedEmptyHint}"
+                              HorizontalScrollBarVisibility="Disabled"
+                              VerticalScrollBarVisibility="Auto">
+                  <ItemsControl ItemsSource="{Binding UnifiedQueueRows}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:LanTransferRowViewModel">
+                        <StackPanel>
+                          <Border Classes="row-divider" IsVisible="{Binding ShowTopDivider}" />
+                          <StackPanel Margin="14,10" Spacing="8">
+                            <Grid ColumnDefinitions="Auto,*,Auto,26" ColumnSpacing="10" MinHeight="26">
+                              <Border Grid.Column="0"
+                                      Height="22"
+                                      Padding="8,0"
+                                      CornerRadius="6"
+                                      Background="{Binding BadgeBg}"
+                                      VerticalAlignment="Center">
+                                <TextBlock Text="{Binding BadgeText}"
+                                           FontSize="11.5"
+                                           Foreground="{Binding BadgeFg}"
+                                           VerticalAlignment="Center" />
+                              </Border>
+
+                              <TextBlock Grid.Column="1"
+                                         Text="{Binding DisplayName}"
+                                         FontSize="13"
+                                         Foreground="{StaticResource TextPrimaryBrush}"
+                                         TextTrimming="CharacterEllipsis"
+                                         VerticalAlignment="Center" />
+
+                              <TextBlock Grid.Column="2"
+                                         Text="{Binding MetaText}"
+                                         FontSize="12"
+                                         Foreground="{StaticResource TextMutedBrush}"
+                                         VerticalAlignment="Center" />
+
+                              <Grid Grid.Column="3" Width="26" Height="26" VerticalAlignment="Center">
+                                <Button Classes="icon-btn"
+                                        Width="26"
+                                        Height="26"
+                                        IsVisible="{Binding CanCancel}"
+                                        ToolTip.Tip="取消"
+                                        Click="OnCancelRowClick"
+                                        Tag="{Binding Id}">
+                                  <controls:LucideIcon Data="{StaticResource IconXSmall}"
+                                                       IconSize="13.5"
+                                                       StrokeWidth="1.7" />
+                                </Button>
+                                <Button Classes="icon-btn"
+                                        Width="26"
+                                        Height="26"
+                                        IsVisible="{Binding CanOpenFolder}"
+                                        ToolTip.Tip="打开所在文件夹"
+                                        Click="OnOpenRowFolderClick"
+                                        Tag="{Binding SavedPath}">
+                                  <controls:LucideIcon Data="{StaticResource IconFolder}"
+                                                       IconSize="14.5"
+                                                       StrokeWidth="1.65" />
+                                </Button>
+                              </Grid>
+                            </Grid>
+
+                            <!-- Live Progress Bar for Active Transfers -->
+                            <ProgressBar IsVisible="{Binding IsActive}"
+                                         Minimum="0"
+                                         Maximum="100"
+                                         Value="{Binding ProgressPercent}"
+                                         Height="4"
+                                         CornerRadius="2"
+                                         Background="{StaticResource BgControlBrush}"
+                                         Foreground="{StaticResource AccentBrush}" />
+                          </StackPanel>
+                        </StackPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
+
+                <TextBlock Grid.Row="1"
+                           Text="拖入文件或文件夹即可发送"
+                           FontSize="11.5"
+                           Foreground="{StaticResource TextHintBrush}"
+                           HorizontalAlignment="Center"
+                           Margin="0,8,0,14"
+                           IsVisible="{Binding !ShowConnectedEmptyHint}" />
+              </Grid>
+
+              <!-- Drag-Over Visual Overlay (concentric 6px inset & 1px line rule) -->
+              <Border x:Name="DragOverlay"
+                      Margin="6"
+                      IsVisible="False"
+                      IsHitTestVisible="False"
+                      Background="#E8EDF5FD"
+                      BorderBrush="{StaticResource AccentBrush}"
+                      BorderThickness="1"
+                      CornerRadius="6">
+                <TextBlock Text="松开鼠标即可添加到发送队列"
+                           FontSize="13.5"
+                           Foreground="{StaticResource AccentTextBrush}"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center" />
+              </Border>
             </Grid>
-
-            <!-- Drag-Over Visual Overlay -->
-            <Border x:Name="DragOverlay"
-                    IsVisible="False"
-                    IsHitTestVisible="False"
-                    Background="#E8EDF5FD"
-                    BorderBrush="{StaticResource AccentBrush}"
-                    BorderThickness="2"
-                    CornerRadius="12">
-              <TextBlock Text="松开鼠标即可添加到发送队列"
-                         FontSize="13.5"
-                         Foreground="{StaticResource AccentTextBrush}"
-                         HorizontalAlignment="Center"
-                         VerticalAlignment="Center" />
-            </Border>
-          </Grid>
+          </Border>
         </Border>
-
-        <!-- In-window Feedback Pill (bottom: 44px) -->
-        <controls:FeedbackPill x:Name="Feedback" />
       </Grid>
+
+      <!-- In-window Feedback Pill (strictly 44px above window bottom edge) -->
+      <controls:FeedbackPill x:Name="Feedback" Grid.Row="0" Grid.RowSpan="3" />
     </Grid>
   </Border>
 </Window>

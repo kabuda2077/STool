@@ -34,7 +34,7 @@
                       HorizontalAlignment="Center"
                       VerticalAlignment="Center" />
 
-    <!-- Right: Option A flush top-right 40x32 caption buttons -->
+    <!-- Right: Option A flush top-right 36x28 caption buttons -->
     <StackPanel Orientation="Horizontal"
                 VerticalAlignment="Top"
                 HorizontalAlignment="Right"
@@ -46,11 +46,10 @@
               ToolTip.Tip="{Binding PinTooltip, ElementName=ChromeRoot}">
         <controls:LucideIcon Data="{StaticResource IconPinHead}"
                              SecondaryData="{StaticResource IconPinStem}"
-                             IconSize="13"
-                             StrokeWidth="1.7"
+                             IconSize="10.5"
+                             StrokeWidth="1.8"
                              IsFilled="{Binding IsPinned, ElementName=ChromeRoot}"
-                             RotationAngle="{Binding PinRotation, ElementName=ChromeRoot}"
-                             Foreground="{Binding PinForeground, ElementName=ChromeRoot}" />
+                             RotationAngle="{Binding PinRotation, ElementName=ChromeRoot}" />
       </Button>
       <Button x:Name="MinButton"
               Classes="caption-btn"

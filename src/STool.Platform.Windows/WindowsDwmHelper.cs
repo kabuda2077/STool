@@ -52,4 +52,20 @@ public static class WindowsDwmHelper
             &disableTransitions,
             sizeof(int));
     }
+
+    /// <summary>
+    /// Cloaks or uncloaks a top-level window in DWM so the app can finish rendering its first GPU frame
+    /// invisibly before revealing it atomically with zero flash.
+    /// </summary>
+    public static unsafe bool SetCloaked(nint hwnd, bool cloaked)
+    {
+        if (hwnd == 0) return false;
+        var value = cloaked ? 1 : 0;
+        var hr = PInvoke.DwmSetWindowAttribute(
+            new HWND(hwnd),
+            DWMWINDOWATTRIBUTE.DWMWA_CLOAK,
+            &value,
+            sizeof(int));
+        return hr.Succeeded;
+    }
 }

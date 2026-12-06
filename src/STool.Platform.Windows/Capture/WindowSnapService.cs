@@ -8,6 +8,9 @@ namespace STool.Platform.Windows.Capture;
 
 public static class WindowSnapService
 {
+    public static (int X, int Y)? TryGetCursorPosition() =>
+        PInvoke.GetCursorPos(out var pt) ? (pt.X, pt.Y) : null;
+
     public static unsafe IReadOnlyList<PhysicalRect> CaptureVisibleWindowRects(int virtualLeft, int virtualTop, int virtualWidth, int virtualHeight)
     {
         var results = new List<PhysicalRect>();

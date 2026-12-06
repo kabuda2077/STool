@@ -29,7 +29,8 @@ namespace STool.App;
 public partial class App : Application
 {
     private ServiceProvider? _services;
-    private TrayIcon? _trayIcon;
+    private WindowsTrayIconService? _trayIcon;
+    private TrayMenuWindow? _trayMenuWindow;
     private SettingsWindow? _settingsWindow;
     private SettingsViewModel? _settingsViewModel;
     private TranslationWindow? _translationWindow;
@@ -96,6 +97,7 @@ public partial class App : Application
         collection.AddSingleton<ClipboardThumbnailCache>();
         collection.AddSingleton<LanTransferServer>();
         collection.AddSingleton<GlobalHotkeyService>();
+        collection.AddSingleton<WindowsTrayIconService>();
 
         _services = collection.BuildServiceProvider();
 
@@ -185,9 +187,10 @@ public partial class App : Application
             _hotkeyService,
             visible =>
             {
-                if (_trayIcon is not null)
+                _trayIcon?.SetVisible(visible);
+                if (!visible)
                 {
-                    _trayIcon.IsVisible = visible;
+                    _trayMenuWindow?.Dismiss();
                 }
             });
         _settingsViewModel.UpdateHotkeyConflictStates(hotkeyResults);
@@ -244,36 +247,31 @@ public partial class App : Application
 
     private void SetupTrayIcon(IClassicDesktopStyleApplicationLifetime desktop, bool isVisible)
     {
-        var openSettingsItem = new NativeMenuItem("设置");
-        openSettingsItem.Click += (_, _) => ShowSettingsWindow();
+        // DESIGN.md §4.6: Custom-styled minimal tray context menu (Settings / Exit STool only).
+        _trayMenuWindow = new TrayMenuWindow(
+            onOpenSettings: () => ShowSettingsWindow(),
+            onExitApp: () => desktop.Shutdown());
 
-        var exitItem = new NativeMenuItem("退出 STool");
-        exitItem.Click += (_, _) => desktop.Shutdown();
-
-        // DESIGN.md §4.6: Minimal tray context menu (Settings / Exit STool only).
-        var menu = new NativeMenu();
-        menu.Items.Add(openSettingsItem);
-        menu.Items.Add(new NativeMenuItemSeparator());
-        menu.Items.Add(exitItem);
-
-        _trayIcon = new TrayIcon
+        _trayIcon = _services!.GetRequiredService<WindowsTrayIconService>();
+        _trayIcon.LeftClicked += () => Dispatcher.UIThread.Post(() =>
         {
-            Icon = AppIconFactory.CreateTrayIcon(),
-            ToolTipText = "STool",
-            Menu = menu,
-            IsVisible = isVisible
-        };
-        _trayIcon.Clicked += (_, _) => ShowSettingsWindow();
+            _trayMenuWindow?.Dismiss();
+            ShowSettingsWindow();
+        });
+        _trayIcon.RightClicked += (px, py) => Dispatcher.UIThread.Post(() =>
+        {
+            _trayMenuWindow?.ShowAtPhysicalCursor(px, py);
+        });
+        _trayIcon.SystemThemeChanged += () => Dispatcher.UIThread.Post(() =>
+        {
+            _trayIcon?.UpdateIcon(AppIconFactory.CreateTrayIconPngBytes());
+        });
         ActualThemeVariantChanged += (_, _) =>
         {
-            if (_trayIcon is not null)
-            {
-                _trayIcon.Icon = AppIconFactory.CreateTrayIcon();
-            }
+            _trayIcon?.UpdateIcon(AppIconFactory.CreateTrayIconPngBytes());
         };
 
-        var icons = new TrayIcons { _trayIcon };
-        TrayIcon.SetIcons(this, icons);
+        _trayIcon.Start(AppIconFactory.CreateTrayIconPngBytes(), "STool", isVisible);
     }
 
     private void OnGlobalHotkeyPressed(HotkeyAction action)
@@ -394,6 +392,7 @@ public partial class App : Application
         _clipboardViewModel?.Dispose();
         _translationWindow?.ForceClose();
         _settingsWindow?.ForceClose();
+        _trayMenuWindow?.ForceClose();
         _trayIcon?.Dispose();
         _clipboardService?.Dispose();
         _hotkeyService?.Dispose();

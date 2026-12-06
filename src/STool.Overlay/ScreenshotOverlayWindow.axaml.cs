@@ -64,6 +64,7 @@ public partial class ScreenshotOverlayWindow : Window
     private bool _showInPlaceOverlay;
     private bool _isBusy;
     private bool _isClosing;
+    private bool _isCloaked;
 
     public ScreenshotOverlayWindow()
     {
@@ -85,6 +86,16 @@ public partial class ScreenshotOverlayWindow : Window
         CaptureCanvas.CommittedAnnotations = _history.Items;
         CaptureCanvas.ShowMagnifier = true;
 
+        // Pre-populate cursor position & initial hovered window snap BEFORE Show()
+        // so frame 1 renders directly in the snapped state (no full-dark -> bright-cutout bounce).
+        if (WindowSnapService.TryGetCursorPosition() is { } cursor)
+        {
+            var px = Math.Clamp(cursor.X - frame.VirtualLeft, 0, Math.Max(0, frame.Width - 1));
+            var py = Math.Clamp(cursor.Y - frame.VirtualTop, 0, Math.Max(0, frame.Height - 1));
+            CaptureCanvas.PointerPhysical = new Point(px, py);
+            CaptureCanvas.HoverSnapRect = FindSnapRectAt(px, py);
+        }
+
         // Pre-configure position, logical dimensions, and DWM attributes BEFORE Show()
         // to eliminate post-show resize jumps, DWM fade/zoom transitions, and black-frame flash.
         var initialScale = ResolveInitialScale(frame.VirtualLeft, frame.VirtualTop);
@@ -94,7 +105,10 @@ public partial class ScreenshotOverlayWindow : Window
         if (TryGetPlatformHandle() is { Handle: var preShowHwnd } && preShowHwnd != 0)
         {
             WindowsDwmHelper.DisableNativeFrame(preShowHwnd);
+            _isCloaked = WindowsDwmHelper.SetCloaked(preShowHwnd, true);
         }
+
+        CaptureCanvas.FirstFrameRendered += OnFirstFrameRendered;
 
         BuildColorDots();
         UpdateToolbarVisuals();
@@ -146,11 +160,44 @@ public partial class ScreenshotOverlayWindow : Window
         if (TryGetPlatformHandle() is { Handle: var hwnd } && hwnd != 0)
         {
             WindowsDwmHelper.DisableNativeFrame(hwnd);
+            if (!_isCloaked)
+            {
+                GlobalEscHook.EnsureForeground(hwnd);
+            }
+        }
+
+        if (_isCloaked)
+        {
+            // Safety net in case compositor frame callback is delayed while cloaked.
+            DispatcherTimer.RunOnce(UncloakIfNeeded, TimeSpan.FromMilliseconds(90));
+        }
+        else
+        {
+            Activate();
+        }
+
+        InstallEscHook();
+    }
+
+    private void OnFirstFrameRendered()
+    {
+        if (!_isCloaked || _isClosing) return;
+        // Wait one compositor tick so Frame 1 is committed to the GPU front buffer before DWM reveals the window.
+        RequestAnimationFrame(_ => UncloakIfNeeded());
+    }
+
+    private void UncloakIfNeeded()
+    {
+        if (!_isCloaked || _isClosing) return;
+        _isCloaked = false;
+
+        if (TryGetPlatformHandle() is { Handle: var hwnd } && hwnd != 0)
+        {
+            WindowsDwmHelper.SetCloaked(hwnd, false);
             GlobalEscHook.EnsureForeground(hwnd);
         }
 
         Activate();
-        InstallEscHook();
     }
 
     private void InstallEscHook()

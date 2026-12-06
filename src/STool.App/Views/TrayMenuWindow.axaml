@@ -1,0 +1,85 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="STool.App.Views.TrayMenuWindow"
+        Title="STool 托盘菜单"
+        SystemDecorations="None"
+        ExtendClientAreaToDecorationsHint="False"
+        TransparencyLevelHint="Transparent"
+        Background="Transparent"
+        ShowInTaskbar="False"
+        Topmost="True"
+        CanResize="False"
+        SizeToContent="WidthAndHeight"
+        WindowStartupLocation="Manual">
+
+  <Window.Styles>
+    <Style Selector="Button.tray-menu-item">
+      <Setter Property="Height" Value="30" />
+      <Setter Property="Padding" Value="10,0" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+      <Setter Property="FontSize" Value="12.5" />
+      <Setter Property="FontWeight" Value="Normal" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.tray-menu-item:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource BgCanvasBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+    </Style>
+    <Style Selector="Button.tray-menu-item:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource BgControlHoverBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+    </Style>
+    <Style Selector="Button.tray-menu-item:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource BgCanvasBrush}" />
+    </Style>
+
+    <Style Selector="Button.tray-menu-item.danger">
+      <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+    </Style>
+    <Style Selector="Button.tray-menu-item.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource DangerSoftBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
+    </Style>
+    <Style Selector="Button.tray-menu-item.danger:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#FCE4E4" />
+      <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
+    </Style>
+    <Style Selector="Button.tray-menu-item.danger:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource DangerSoftBrush}" />
+      <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
+    </Style>
+  </Window.Styles>
+
+  <!-- Transparent shadow host prevents window edge from clipping BoxShadow -->
+  <Border Padding="14,12,14,16" Background="Transparent">
+    <Border x:Name="MenuCard"
+            MinWidth="136"
+            Background="{StaticResource BgSurfaceBrush}"
+            BorderBrush="{StaticResource BorderBrushDefault}"
+            BorderThickness="1"
+            CornerRadius="10"
+            BoxShadow="0 8 20 0 #2218181D">
+      <StackPanel>
+        <Border Padding="4">
+          <Button x:Name="SettingsItemButton"
+                  Classes="tray-menu-item"
+                  Content="设置"
+                  Click="OnSettingsClick" />
+        </Border>
+        <Border Height="1" Background="{StaticResource DividerBrush}" />
+        <Border Padding="4">
+          <Button x:Name="ExitItemButton"
+                  Classes="tray-menu-item danger"
+                  Content="退出 STool"
+                  Click="OnExitClick" />
+        </Border>
+      </StackPanel>
+    </Border>
+  </Border>
+</Window>

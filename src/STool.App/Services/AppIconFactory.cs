@@ -38,16 +38,21 @@ public static class AppIconFactory
     }
 
     /// <summary>
-    /// Creates a borderless high-contrast "S." tray icon that adapts automatically to
+    /// Creates a borderless high-contrast "S." tray icon PNG byte array that adapts automatically to
     /// Windows light/dark taskbar theme (dark ink on light taskbar, pure white on dark taskbar).
     /// </summary>
-    public static WindowIcon CreateTrayIcon()
+    public static byte[] CreateTrayIconPngBytes()
     {
         var isLightTaskbar = IsWindowsTaskbarLight();
         using var bitmap = RenderTrayIconBitmap(32, isLightTaskbar);
         using var ms = new MemoryStream();
         bitmap.Save(ms);
-        ms.Position = 0;
+        return ms.ToArray();
+    }
+
+    public static WindowIcon CreateTrayIcon()
+    {
+        using var ms = new MemoryStream(CreateTrayIconPngBytes());
         return new WindowIcon(ms);
     }
 

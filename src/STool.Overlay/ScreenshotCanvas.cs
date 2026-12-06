@@ -37,6 +37,9 @@ public sealed class ScreenshotCanvas : Control
     public Point? PointerPhysical { get; set; }
     public bool ShowMagnifier { get; set; }
 
+    private bool _firstFrameNotified;
+    public event Action? FirstFrameRendered;
+
     public override void Render(DrawingContext context)
     {
         base.Render(context);
@@ -111,6 +114,12 @@ public sealed class ScreenshotCanvas : Control
         if (ShowMagnifier && PointerPhysical is { } pt)
         {
             DrawMagnifier(ctx, DesktopFrame, pt, invScale, logicalW, logicalH);
+        }
+
+        if (!_firstFrameNotified)
+        {
+            _firstFrameNotified = true;
+            FirstFrameRendered?.Invoke();
         }
     }
 

@@ -31,6 +31,9 @@ public partial class PopoverSelect : UserControl
     public static readonly StyledProperty<bool> IsCanvasSurfaceProperty =
         AvaloniaProperty.Register<PopoverSelect, bool>(nameof(IsCanvasSurface), false);
 
+    public static readonly StyledProperty<bool> AlignPopupRightProperty =
+        AvaloniaProperty.Register<PopoverSelect, bool>(nameof(AlignPopupRight), false);
+
     private INotifyCollectionChanged? _subscribed;
     private readonly List<(Button Button, string Value)> _optionButtons = [];
     private int _highlightedIndex = -1;
@@ -77,6 +80,12 @@ public partial class PopoverSelect : UserControl
         set => SetValue(IsCanvasSurfaceProperty, value);
     }
 
+    public bool AlignPopupRight
+    {
+        get => GetValue(AlignPopupRightProperty);
+        set => SetValue(AlignPopupRightProperty, value);
+    }
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
@@ -103,6 +112,13 @@ public partial class PopoverSelect : UserControl
         else if (change.Property == IsCanvasSurfaceProperty)
         {
             TriggerButton.Classes.Set("on-canvas", IsCanvasSurface);
+        }
+        else if (change.Property == AlignPopupRightProperty)
+        {
+            DropPopup.Placement = AlignPopupRight
+                ? PlacementMode.BottomEdgeAlignedRight
+                : PlacementMode.BottomEdgeAlignedLeft;
+            DropPopup.HorizontalOffset = AlignPopupRight ? 16 : -16;
         }
     }
 
@@ -263,7 +279,7 @@ public partial class PopoverSelect : UserControl
                     IconSize = 13,
                     StrokeWidth = 1.8,
                     Foreground = accentBrush,
-                    Margin = new Thickness(8, 0, 0, 0),
+                    Margin = new Thickness(12, 0, 0, 0),
                     VerticalAlignment = VerticalAlignment.Center
                 };
                 Grid.SetColumn(check, 1);

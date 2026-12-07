@@ -35,9 +35,10 @@
                                           Variant="CanvasTrack" />
 
         <controls:PopoverSelect Grid.Column="2"
-                                Width="116"
+                                HorizontalAlignment="Right"
                                 ControlHeight="28"
                                 IsCanvasSurface="True"
+                                AlignPopupRight="True"
                                 Options="{Binding LanguageOptions}"
                                 SelectedValue="{Binding SelectedLanguageMode, Mode=TwoWay}" />
       </Grid>

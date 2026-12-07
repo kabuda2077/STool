@@ -23,7 +23,7 @@
                              IconSize="13"
                              StrokeWidth="1.65"
                              Foreground="{StaticResource TextFaintBrush}"
-                             Margin="8,0,0,0"
+                             Margin="10,0,0,0"
                              VerticalAlignment="Center" />
       </Grid>
     </Button>

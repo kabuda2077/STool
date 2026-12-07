@@ -13,7 +13,7 @@
         CanResize="True">
 
   <Border BorderBrush="{StaticResource BorderBrushDefault}"
-          BorderThickness="1"
+          BorderThickness="{DynamicResource HairlineThickness}"
           Background="{StaticResource BgCanvasBrush}">
     <Grid RowDefinitions="Auto,Auto,*">
 
@@ -45,7 +45,7 @@
       <!-- Dual-Pane Main White Card (8px outer margin) -->
       <Grid Grid.Row="2" Margin="8,0,8,8">
         <Border Classes="card" ClipToBounds="True">
-          <Grid RowDefinitions="*,1,*">
+          <Grid RowDefinitions="*,Auto,*">
 
             <!-- TOP PANE: Source (inherits #FFFFFF from outer card so top rounded corners stay unbroken) -->
             <Grid Grid.Row="0" RowDefinitions="*,44">
@@ -91,8 +91,8 @@
               </Grid>
             </Grid>
 
-            <!-- 1px Divider -->
-            <Border Grid.Row="1" Background="{StaticResource DividerBrush}" />
+            <!-- 1px Physical Divider -->
+            <Border Grid.Row="1" Classes="row-divider" />
 
             <!-- BOTTOM PANE: Target (#F8F8FA with matching 11px bottom corner radius so card corners stay continuous) -->
             <Border Grid.Row="2"

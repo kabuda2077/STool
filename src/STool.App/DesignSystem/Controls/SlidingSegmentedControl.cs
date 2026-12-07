@@ -56,7 +56,6 @@ public sealed class SlidingSegmentedControl : Border
         _pill = new Border
         {
             CornerRadius = new CornerRadius(6),
-            BorderThickness = new Thickness(1),
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Stretch,
             IsHitTestVisible = false,
@@ -160,7 +159,8 @@ public sealed class SlidingSegmentedControl : Border
                 Padding = new Thickness(0);
                 Height = 28;
                 _pill.CornerRadius = new CornerRadius(6);
-                _pill.BorderThickness = new Thickness(1);
+                _pill.Classes.Set("seg-nav-pill", true);
+                _pill.ClearValue(BorderThicknessProperty);
                 _pill.BorderBrush = ResolveBrush("BorderBrushDefault", Color.Parse("#E2E2E8"));
                 _pill.BoxShadow = new BoxShadows(new BoxShadow
                 {
@@ -177,6 +177,7 @@ public sealed class SlidingSegmentedControl : Border
                 Padding = new Thickness(2);
                 Height = 28;
                 _pill.CornerRadius = new CornerRadius(4);
+                _pill.Classes.Set("seg-nav-pill", false);
                 _pill.BorderThickness = new Thickness(0);
                 _pill.BorderBrush = Brushes.Transparent;
                 // Keep blur <= 1.2 so shadow stays cleanly inside the 2px track margin without bleeding onto the canvas.
@@ -195,6 +196,7 @@ public sealed class SlidingSegmentedControl : Border
                 Padding = new Thickness(2);
                 Height = 28;
                 _pill.CornerRadius = new CornerRadius(4);
+                _pill.Classes.Set("seg-nav-pill", false);
                 _pill.BorderThickness = new Thickness(0);
                 _pill.BorderBrush = Brushes.Transparent;
                 _pill.BoxShadow = new BoxShadows(new BoxShadow

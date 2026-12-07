@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
+using STool.App.Services;
 using STool.App.ViewModels;
 using STool.Platform.Windows;
 
@@ -20,6 +21,7 @@ public partial class ImageQuickLookWindow : Window
     public ImageQuickLookWindow()
     {
         InitializeComponent();
+        WindowPresentationHelper.AttachDpiHairlines(this);
     }
 
     public ImageQuickLookWindow(
@@ -42,6 +44,11 @@ public partial class ImageQuickLookWindow : Window
         }
 
         KeyDown += OnQuickLookKeyDown;
+        if (TryGetPlatformHandle()?.Handle is { } preHwnd and not 0)
+        {
+            WindowsDwmHelper.DisableNativeFrame(preHwnd);
+        }
+
         Opened += (_, _) =>
         {
             if (TryGetPlatformHandle()?.Handle is { } hwnd and not 0)

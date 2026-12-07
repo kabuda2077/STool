@@ -14,7 +14,7 @@
         DragDrop.AllowDrop="True">
 
   <Border BorderBrush="{StaticResource BorderBrushDefault}"
-          BorderThickness="1"
+          BorderThickness="{DynamicResource HairlineThickness}"
           Background="{StaticResource BgCanvasBrush}">
     <Grid RowDefinitions="Auto,Auto,*">
 
@@ -93,7 +93,7 @@
                 <Border Width="236"
                         Background="{StaticResource BgSurfaceBrush}"
                         BorderBrush="{StaticResource BorderBrushDefault}"
-                        BorderThickness="1"
+                        BorderThickness="{DynamicResource HairlineThickness}"
                         CornerRadius="10"
                         BoxShadow="0 8 22 0 #2218181D">
                   <Border CornerRadius="9" ClipToBounds="True">
@@ -145,7 +145,7 @@
                       <Border IsVisible="{Binding ShowRememberedFooter}"
                               Background="{StaticResource BgSubtleBrush}"
                               BorderBrush="{StaticResource DividerBrush}"
-                              BorderThickness="0,1,0,0"
+                              BorderThickness="{DynamicResource HairlineTopThickness}"
                               CornerRadius="0,0,9,9"
                               Padding="12,8">
                         <Grid ColumnDefinitions="*,Auto">
@@ -249,7 +249,7 @@
               </StackPanel>
 
               <!-- STATE 2: Queued Files + Unconnected (pinned top waiting queue + centered QR below, zero double divider) -->
-              <Grid RowDefinitions="Auto,1,*" IsVisible="{Binding ShowWaitingWithQueueState}">
+              <Grid RowDefinitions="Auto,Auto,*" IsVisible="{Binding ShowWaitingWithQueueState}">
                 <ScrollViewer Grid.Row="0"
                               MaxHeight="138"
                               HorizontalScrollBarVisibility="Disabled"
@@ -304,7 +304,7 @@
                   </ItemsControl>
                 </ScrollViewer>
 
-                <Border Grid.Row="1" Background="{StaticResource DividerBrush}" />
+                <Border Grid.Row="1" Classes="row-divider" />
 
                 <StackPanel Grid.Row="2"
                             HorizontalAlignment="Center"
@@ -462,7 +462,7 @@
                       IsHitTestVisible="False"
                       Background="#E8EDF5FD"
                       BorderBrush="{StaticResource AccentBrush}"
-                      BorderThickness="1"
+                      BorderThickness="{DynamicResource HairlineThickness}"
                       CornerRadius="6">
                 <TextBlock Text="松开鼠标即可添加到发送队列"
                            FontSize="13.5"

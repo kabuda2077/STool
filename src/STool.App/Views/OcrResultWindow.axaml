@@ -11,7 +11,7 @@
         CanResize="True">
 
   <Border BorderBrush="{StaticResource BorderBrushDefault}"
-          BorderThickness="1"
+          BorderThickness="{DynamicResource HairlineThickness}"
           Background="{StaticResource BgCanvasBrush}">
     <Grid RowDefinitions="Auto,*">
 
@@ -24,7 +24,7 @@
 
       <Grid Grid.Row="1" Margin="8,0,8,8">
         <Border Classes="card" ClipToBounds="True">
-          <Grid RowDefinitions="*,1,44">
+          <Grid RowDefinitions="*,Auto,44">
             <TextBox x:Name="ResultTextBox"
                      Grid.Row="0"
                      Classes="flat-editor"
@@ -36,7 +36,7 @@
                      ScrollViewer.VerticalScrollBarVisibility="Auto"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
 
-            <Border Grid.Row="1" Background="{StaticResource DividerBrush}" />
+            <Border Grid.Row="1" Classes="row-divider" />
 
             <Border Grid.Row="2"
                     CornerRadius="0,0,11,11"

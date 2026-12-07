@@ -1,5 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:STool.App.DesignSystem.Controls">
 
   <!-- Base Window Typography (Windows Iron Rule: Segoe UI + Microsoft YaHei UI, 400 / 700 only) -->
   <Style Selector="Window">
@@ -18,11 +19,16 @@
     <Setter Property="FontWeight" Value="Normal" />
   </Style>
 
-  <!-- Card & Section Containers -->
+  <!-- Remove FluentTheme default scale(0.98) pressed bounce so text/tabs/controls stay rock-solid -->
+  <Style Selector="Button:pressed, ToggleButton:pressed, RepeatButton:pressed">
+    <Setter Property="RenderTransform" Value="none" />
+  </Style>
+
+  <!-- Card & Section Containers (true physical 1px borders & aliased hairline dividers) -->
   <Style Selector="Border.card">
     <Setter Property="Background" Value="{StaticResource BgSurfaceBrush}" />
     <Setter Property="BorderBrush" Value="{StaticResource BorderBrushDefault}" />
-    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderThickness" Value="{DynamicResource HairlineThickness}" />
     <Setter Property="CornerRadius" Value="12" />
   </Style>
 
@@ -34,8 +40,13 @@
   </Style>
 
   <Style Selector="Border.row-divider">
-    <Setter Property="Height" Value="1" />
+    <Setter Property="Height" Value="{DynamicResource HairlineSize}" />
     <Setter Property="Background" Value="{StaticResource DividerBrush}" />
+    <Setter Property="controls:RenderOptionsHelper.Aliased" Value="True" />
+  </Style>
+
+  <Style Selector="Border.seg-nav-pill">
+    <Setter Property="BorderThickness" Value="{DynamicResource HairlineThickness}" />
   </Style>
 
   <!-- Window Caption Buttons (Option A refined: 36x28, border-radius 0, flush top-right) -->
@@ -105,7 +116,7 @@
     <Setter Property="Height" Value="32" />
     <Setter Property="Padding" Value="12,0" />
     <Setter Property="CornerRadius" Value="6" />
-    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderThickness" Value="{DynamicResource HairlineThickness}" />
     <Setter Property="BorderBrush" Value="{StaticResource BorderBrushDefault}" />
     <Setter Property="Background" Value="{StaticResource BgSurfaceBrush}" />
     <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
@@ -223,7 +234,7 @@
     <Setter Property="Height" Value="28" />
     <Setter Property="Padding" Value="8,0" />
     <Setter Property="CornerRadius" Value="6" />
-    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderThickness" Value="{DynamicResource HairlineThickness}" />
     <Setter Property="BorderBrush" Value="Transparent" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
@@ -335,7 +346,7 @@
     <Setter Property="Height" Value="28" />
     <Setter Property="Padding" Value="10,0" />
     <Setter Property="CornerRadius" Value="6" />
-    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderThickness" Value="{DynamicResource HairlineThickness}" />
     <Setter Property="BorderBrush" Value="Transparent" />
     <Setter Property="Background" Value="{StaticResource BgControlBrush}" />
     <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
@@ -410,7 +421,7 @@
   <Style Selector="Button.select-trigger">
     <Setter Property="Padding" Value="10,0,8,0" />
     <Setter Property="CornerRadius" Value="6" />
-    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderThickness" Value="{DynamicResource HairlineThickness}" />
     <Setter Property="BorderBrush" Value="{StaticResource BorderBrushDefault}" />
     <Setter Property="Background" Value="{StaticResource BgSurfaceBrush}" />
     <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
@@ -447,7 +458,7 @@
   </Style>
   <Style Selector="Button.select-trigger.on-canvas.open /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{StaticResource BgControlCanvasHoverBrush}" />
-    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderThickness" Value="{DynamicResource HairlineThickness}" />
     <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
   </Style>
 
@@ -478,7 +489,7 @@
     <Setter Property="MinHeight" Value="32" />
     <Setter Property="Padding" Value="10,0" />
     <Setter Property="CornerRadius" Value="6" />
-    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderThickness" Value="{DynamicResource HairlineThickness}" />
     <Setter Property="BorderBrush" Value="{StaticResource BorderBrushDefault}" />
     <Setter Property="Background" Value="{StaticResource BgSurfaceBrush}" />
     <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
@@ -496,7 +507,7 @@
   <Style Selector="TextBox:focus /template/ Border#PART_BorderElement">
     <Setter Property="Background" Value="{StaticResource BgSurfaceBrush}" />
     <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
-    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderThickness" Value="{DynamicResource HairlineThickness}" />
     <Setter Property="BoxShadow" Value="none" />
   </Style>
   <Style Selector="TextBox.error /template/ Border#PART_BorderElement">
@@ -585,7 +596,7 @@
   <Style Selector="ToolTip">
     <Setter Property="Background" Value="{StaticResource BgSurfaceBrush}" />
     <Setter Property="BorderBrush" Value="{StaticResource BorderBrushDefault}" />
-    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderThickness" Value="{DynamicResource HairlineThickness}" />
     <Setter Property="CornerRadius" Value="6" />
     <Setter Property="Padding" Value="8,4" />
     <Setter Property="MinHeight" Value="26" />

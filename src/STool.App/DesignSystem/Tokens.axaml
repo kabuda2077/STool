@@ -85,11 +85,15 @@
   <!-- Typography (Windows Iron Rule: Segoe UI + Microsoft YaHei UI, 400 / 700 only) -->
   <FontFamily x:Key="AppFontFamily">Segoe UI, Microsoft YaHei UI</FontFamily>
 
-  <!-- Geometry -->
+  <!-- Geometry (Hairline* tokens are synced per-window to 1 / RenderScaling for true 1px physical lines) -->
   <CornerRadius x:Key="RadiusControl">6</CornerRadius>
   <CornerRadius x:Key="RadiusOverlay">10</CornerRadius>
   <CornerRadius x:Key="RadiusSurface">12</CornerRadius>
   <Thickness x:Key="BorderThin">1</Thickness>
+  <x:Double x:Key="HairlineSize">1</x:Double>
+  <Thickness x:Key="HairlineThickness">1</Thickness>
+  <Thickness x:Key="HairlineTopThickness">0,1,0,0</Thickness>
+  <Thickness x:Key="HairlineBottomThickness">0,0,0,1</Thickness>
   <x:Double x:Key="ControlHeightStandard">32</x:Double>
   <x:Double x:Key="ControlHeightCompact">28</x:Double>
   <x:Double x:Key="CaptionButtonWidth">36</x:Double>

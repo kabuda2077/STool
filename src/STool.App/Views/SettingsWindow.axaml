@@ -13,7 +13,7 @@
         CanResize="True">
 
   <Border BorderBrush="{StaticResource BorderBrushDefault}"
-          BorderThickness="1"
+          BorderThickness="{DynamicResource HairlineThickness}"
           Background="{StaticResource BgCanvasBrush}">
     <Grid RowDefinitions="Auto,*">
 
@@ -397,7 +397,7 @@
                             <Border IsVisible="{Binding IsExpanded}"
                                     Background="{StaticResource BgSurfaceBrush}"
                                     BorderBrush="{StaticResource DividerBrush}"
-                                    BorderThickness="0,1,0,0"
+                                    BorderThickness="{DynamicResource HairlineTopThickness}"
                                     Padding="14,12,14,14">
                               <StackPanel Spacing="10">
 
@@ -538,7 +538,7 @@
                                 <Border IsVisible="{Binding ShowUnsavedGuard}"
                                         Background="{StaticResource WarningSoftBrush}"
                                         BorderBrush="#F3D69A"
-                                        BorderThickness="1"
+                                        BorderThickness="{DynamicResource HairlineThickness}"
                                         CornerRadius="6"
                                         Padding="12,7,8,7"
                                         Margin="0,2,0,0">

@@ -41,7 +41,7 @@
                 MaxHeight="240"
                 Background="{StaticResource BgSurfaceBrush}"
                 BorderBrush="{StaticResource BorderBrushDefault}"
-                BorderThickness="1"
+                BorderThickness="{DynamicResource HairlineThickness}"
                 CornerRadius="10"
                 Padding="3"
                 BoxShadow="0 8 20 0 #1A18181D">

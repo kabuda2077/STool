@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using STool.App.Services;
 using STool.Platform.Windows;
 using STool.Platform.Windows.Capture;
 
@@ -27,6 +28,7 @@ public partial class TrayMenuWindow : Window
     public TrayMenuWindow()
     {
         InitializeComponent();
+        WindowPresentationHelper.AttachDpiHairlines(this);
         _onOpenSettings = static () => { };
         _onExitApp = static () => { };
     }

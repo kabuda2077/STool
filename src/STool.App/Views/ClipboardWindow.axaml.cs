@@ -39,11 +39,16 @@ public partial class ClipboardWindow : Window
         Closing += OnWindowClosing;
     }
 
+    public void FocusSearch()
+    {
+        SearchBox.Focus();
+        SearchBox.SelectAll();
+    }
+
     public void PrepareAndFocusSearch()
     {
         _viewModel?.RefreshList();
-        SearchBox.Focus();
-        SearchBox.SelectAll();
+        FocusSearch();
     }
 
     public void ForceClose()
@@ -98,7 +103,7 @@ public partial class ClipboardWindow : Window
             if (_quickLookWindow == win) _quickLookWindow = null;
         };
         _quickLookWindow = win;
-        win.Show();
+        WindowPresentationHelper.PresentSmoothly(win);
     }
 
     private void OnWindowTunnelKeyDown(object? sender, KeyEventArgs e)

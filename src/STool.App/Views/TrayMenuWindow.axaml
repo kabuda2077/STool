@@ -62,7 +62,7 @@
             MinWidth="136"
             Background="{StaticResource BgSurfaceBrush}"
             BorderBrush="{StaticResource BorderBrushDefault}"
-            BorderThickness="1"
+            BorderThickness="{DynamicResource HairlineThickness}"
             CornerRadius="10"
             BoxShadow="0 8 20 0 #2218181D">
       <StackPanel>
@@ -72,7 +72,7 @@
                   Content="设置"
                   Click="OnSettingsClick" />
         </Border>
-        <Border Height="1" Background="{StaticResource DividerBrush}" />
+        <Border Classes="row-divider" />
         <Border Padding="4">
           <Button x:Name="ExitItemButton"
                   Classes="tray-menu-item danger"

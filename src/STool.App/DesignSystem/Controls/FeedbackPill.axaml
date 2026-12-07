@@ -21,7 +21,7 @@
             CornerRadius="6"
             Background="{StaticResource BgSurfaceBrush}"
             BorderBrush="{StaticResource BorderBrushDefault}"
-            BorderThickness="1"
+            BorderThickness="{DynamicResource HairlineThickness}"
             BoxShadow="0 2 8 0 #1818181D">
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="7">
         <Ellipse x:Name="ToneDot"

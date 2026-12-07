@@ -43,6 +43,7 @@ public partial class App : Application
     private GlobalHotkeyService? _hotkeyService;
     private WindowsClipboardService? _clipboardService;
     private ScreenshotSessionCoordinator? _screenshotCoordinator;
+    private bool _isOpeningLanTransfer;
     private SingleInstanceGuard? _singleInstanceGuard;
 
     internal static SingleInstanceGuard? StartupSingleInstanceGuard { get; set; }
@@ -312,7 +313,7 @@ public partial class App : Application
         }
 
         _settingsWindow ??= new SettingsWindow(_settingsViewModel);
-        ActivateToolWindow(_settingsWindow);
+        WindowPresentationHelper.PresentSmoothly(_settingsWindow);
     }
 
     private void ShowTranslationWindow(string? initialSourceText = null)
@@ -320,13 +321,12 @@ public partial class App : Application
         if (_translationViewModel is null) return;
 
         _translationWindow ??= new TranslationWindow(_translationViewModel);
-        ActivateToolWindow(_translationWindow);
-        _translationWindow.FocusInput();
-
         if (!string.IsNullOrWhiteSpace(initialSourceText))
         {
             _translationViewModel.LoadSourceAndTranslate(initialSourceText);
         }
+
+        WindowPresentationHelper.PresentSmoothly(_translationWindow, () => _translationWindow.FocusInput());
     }
 
     private void ShowClipboardWindow()
@@ -334,26 +334,49 @@ public partial class App : Application
         if (_clipboardViewModel is null) return;
 
         _clipboardWindow ??= new ClipboardWindow(_clipboardViewModel);
-        ActivateToolWindow(_clipboardWindow);
-        _clipboardWindow.PrepareAndFocusSearch();
+        // Populate records & cached thumbnails BEFORE revealing window so Frame 1 renders full content.
+        _clipboardViewModel.RefreshList();
+        WindowPresentationHelper.PresentSmoothly(_clipboardWindow, () => _clipboardWindow.FocusSearch());
     }
 
     private void ShowLanTransferWindow()
     {
-        if (_lanTransferViewModel is null) return;
+        _ = ShowLanTransferWindowAsync();
+    }
 
-        _lanTransferWindow ??= new LanTransferWindow(
-            _lanTransferViewModel,
-            notice => Dispatcher.UIThread.Post(() =>
-            {
-                if (_settingsWindow is { IsVisible: true })
+    private async Task ShowLanTransferWindowAsync()
+    {
+        if (_lanTransferViewModel is null || _isOpeningLanTransfer) return;
+        _isOpeningLanTransfer = true;
+        try
+        {
+            _lanTransferWindow ??= new LanTransferWindow(
+                _lanTransferViewModel,
+                notice => Dispatcher.UIThread.Post(() =>
                 {
-                    _settingsWindow.ShowFeedback(notice, FeedbackTone.Normal);
-                }
-            }));
+                    if (_settingsWindow is { IsVisible: true })
+                    {
+                        _settingsWindow.ShowFeedback(notice, FeedbackTone.Normal);
+                    }
+                }));
 
-        ActivateToolWindow(_lanTransferWindow);
-        _ = _lanTransferWindow.PrepareAndStartAsync();
+            if (!_lanTransferWindow.IsVisible)
+            {
+                // Let Kestrel bind & generate QR/pair code before revealing (250ms cap so UI stays snappy).
+                var startTask = _lanTransferWindow.PrepareAndStartAsync();
+                await Task.WhenAny(startTask, Task.Delay(250));
+            }
+            else
+            {
+                _ = _lanTransferWindow.PrepareAndStartAsync();
+            }
+
+            WindowPresentationHelper.PresentSmoothly(_lanTransferWindow);
+        }
+        finally
+        {
+            _isOpeningLanTransfer = false;
+        }
     }
 
     private void ShowOcrResultWindow(string recognizedText)
@@ -364,23 +387,7 @@ public partial class App : Application
             recognizedText,
             text => _clipboardService.WriteTextAsync(text),
             text => ShowTranslationWindow(text));
-        win.Show();
-        win.Activate();
-    }
-
-    private static void ActivateToolWindow(Window window)
-    {
-        if (!window.IsVisible)
-        {
-            window.Show();
-        }
-
-        if (window.WindowState == WindowState.Minimized)
-        {
-            window.WindowState = WindowState.Normal;
-        }
-
-        window.Activate();
+        WindowPresentationHelper.PresentSmoothly(win);
     }
 
     private void OnDesktopExit(object? sender, ControlledApplicationLifetimeExitEventArgs e)

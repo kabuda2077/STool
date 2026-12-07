@@ -13,7 +13,7 @@
         CanResize="True">
 
   <Border BorderBrush="{StaticResource BorderBrushDefault}"
-          BorderThickness="1"
+          BorderThickness="{DynamicResource HairlineThickness}"
           Background="{StaticResource BgCanvasBrush}">
     <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
 
@@ -117,13 +117,13 @@
                   <Setter Property="Padding" Value="0" />
                   <Setter Property="Margin" Value="0,0,0,2" />
                   <Setter Property="Background" Value="Transparent" />
-                  <Setter Property="BorderThickness" Value="1" />
+                  <Setter Property="BorderThickness" Value="{DynamicResource HairlineThickness}" />
                   <Setter Property="BorderBrush" Value="Transparent" />
                   <Setter Property="CornerRadius" Value="6" />
                 </Style>
                 <Style Selector="ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
                   <Setter Property="Background" Value="Transparent" />
-                  <Setter Property="BorderThickness" Value="1" />
+                  <Setter Property="BorderThickness" Value="{DynamicResource HairlineThickness}" />
                   <Setter Property="BorderBrush" Value="Transparent" />
                   <Setter Property="CornerRadius" Value="6" />
                 </Style>
@@ -209,7 +209,7 @@
                                     CornerRadius="6"
                                     Background="{StaticResource BgControlBrush}"
                                     BorderBrush="{StaticResource BorderBrushDefault}"
-                                    BorderThickness="1">
+                                    BorderThickness="{DynamicResource HairlineThickness}">
                               <Border CornerRadius="5" ClipToBounds="True">
                                 <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" />
                               </Border>

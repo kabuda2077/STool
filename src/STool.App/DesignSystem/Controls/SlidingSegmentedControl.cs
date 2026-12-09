@@ -282,12 +282,12 @@ public sealed class SlidingSegmentedControl : Border
         if (target.Bounds.Width <= 0) return;
 
         if (!_pill.IsVisible) _pill.IsVisible = true;
-        if (Math.Abs(_pill.Width - target.Bounds.Width) > 0.05)
+        if (double.IsNaN(_pill.Width) || Math.Abs(_pill.Width - target.Bounds.Width) > 0.05)
         {
             _pill.Width = target.Bounds.Width;
         }
 
-        if (Math.Abs(_pillTransform.X - target.Bounds.X) > 0.05)
+        if (double.IsNaN(_pillTransform.X) || Math.Abs(_pillTransform.X - target.Bounds.X) > 0.05)
         {
             _pillTransform.X = target.Bounds.X;
         }

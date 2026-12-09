@@ -15,10 +15,11 @@ public static class StreamingZipWriter
     private readonly record struct CentralEntry(
         byte[] NameBytes,
         uint Crc32,
-        uint Size,
-        uint LocalHeaderOffset,
+        ulong Size,
+        ulong LocalHeaderOffset,
         ushort DosTime,
-        ushort DosDate);
+        ushort DosDate,
+        bool UseZip64);
 
     public static async Task WriteStoreZipAsync(
         Stream output,
@@ -27,7 +28,7 @@ public static class StreamingZipWriter
         CancellationToken cancellationToken = default)
     {
         var centralDirectory = new List<CentralEntry>(entries.Count);
-        long offset = 0;
+        ulong offset = 0;
         var buffer = new byte[128 * 1024];
 
         foreach (var entry in entries)
@@ -35,13 +36,23 @@ public static class StreamingZipWriter
             cancellationToken.ThrowIfCancellationRequested();
 
             var nameBytes = Encoding.UTF8.GetBytes(entry.RelativeArchivePath.Replace('\\', '/'));
-            var (dosTime, dosDate) = GetDosTimestamp(File.Exists(entry.FullPath) ? File.GetLastWriteTime(entry.FullPath) : DateTime.Now);
-            var localOffset = (uint)offset;
+            if (nameBytes.Length > ushort.MaxValue)
+            {
+                throw new InvalidDataException("ZIP entry path exceeds 65535 bytes.");
+            }
 
-            // 1. Local File Header (30 + nameLen bytes)
+            var (dosTime, dosDate) = GetDosTimestamp(File.Exists(entry.FullPath) ? File.GetLastWriteTime(entry.FullPath) : DateTime.Now);
+            var localOffset = offset;
+
+            await using var fs = new FileStream(entry.FullPath, FileMode.Open, FileAccess.Read, FileShare.Read, 128 * 1024, useAsync: true);
+            var expectedSize = (ulong)Math.Max(0L, fs.Length);
+            var useZip64Entry = expectedSize >= 0xFFFFFFFFUL || localOffset >= 0xFFFFFFFFUL;
+            var versionNeeded = (ushort)(useZip64Entry ? 45 : 20);
+
+            // 1. Local File Header (30 + nameLen bytes; with Data Descriptor bit 3 + UTF-8 bit 11)
             var lfh = new byte[30 + nameBytes.Length];
             BinaryPrimitives.WriteUInt32LittleEndian(lfh.AsSpan(0, 4), 0x04034B50u); // signature
-            BinaryPrimitives.WriteUInt16LittleEndian(lfh.AsSpan(4, 2), 20);          // version needed 2.0
+            BinaryPrimitives.WriteUInt16LittleEndian(lfh.AsSpan(4, 2), versionNeeded);
             BinaryPrimitives.WriteUInt16LittleEndian(lfh.AsSpan(6, 2), FlagDataDescriptorAndUtf8);
             BinaryPrimitives.WriteUInt16LittleEndian(lfh.AsSpan(8, 2), 0);           // compression = Store (0)
             BinaryPrimitives.WriteUInt16LittleEndian(lfh.AsSpan(10, 2), dosTime);
@@ -51,77 +62,143 @@ public static class StreamingZipWriter
             BinaryPrimitives.WriteUInt16LittleEndian(lfh.AsSpan(28, 2), 0);
             Buffer.BlockCopy(nameBytes, 0, lfh, 30, nameBytes.Length);
 
-            await output.WriteAsync(lfh, cancellationToken);
-            offset += lfh.Length;
+            await output.WriteAsync(lfh, cancellationToken).ConfigureAwait(false);
+            offset += (ulong)lfh.Length;
 
             // 2. Raw file payload (Store mode, single streaming pass computing CRC-32)
             uint crc = 0xFFFFFFFFu;
-            uint written = 0;
+            ulong written = 0;
 
-            await using (var fs = new FileStream(entry.FullPath, FileMode.Open, FileAccess.Read, FileShare.Read, 128 * 1024, useAsync: true))
+            int read;
+            while ((read = await fs.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
             {
-                int read;
-                while ((read = await fs.ReadAsync(buffer, cancellationToken)) > 0)
-                {
-                    crc = UpdateCrc32(crc, buffer.AsSpan(0, read));
-                    await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
-                    written += (uint)read;
-                    offset += read;
-                    onBytesWritten?.Invoke(read);
-                }
+                crc = UpdateCrc32(crc, buffer.AsSpan(0, read));
+                await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+                written += (ulong)read;
+                offset += (ulong)read;
+                onBytesWritten?.Invoke(read);
             }
 
             crc ^= 0xFFFFFFFFu;
 
-            // 3. Data Descriptor (16 bytes with optional signature 0x08074B50)
-            var dd = new byte[16];
-            BinaryPrimitives.WriteUInt32LittleEndian(dd.AsSpan(0, 4), 0x08074B50u);
-            BinaryPrimitives.WriteUInt32LittleEndian(dd.AsSpan(4, 4), crc);
-            BinaryPrimitives.WriteUInt32LittleEndian(dd.AsSpan(8, 4), written);
-            BinaryPrimitives.WriteUInt32LittleEndian(dd.AsSpan(12, 4), written);
+            // 3. Data Descriptor (16 bytes classic, or 24 bytes ZIP64 when versionNeeded == 45)
+            if (useZip64Entry)
+            {
+                var dd64 = new byte[24];
+                BinaryPrimitives.WriteUInt32LittleEndian(dd64.AsSpan(0, 4), 0x08074B50u);
+                BinaryPrimitives.WriteUInt32LittleEndian(dd64.AsSpan(4, 4), crc);
+                BinaryPrimitives.WriteUInt64LittleEndian(dd64.AsSpan(8, 8), written);
+                BinaryPrimitives.WriteUInt64LittleEndian(dd64.AsSpan(16, 8), written);
+                await output.WriteAsync(dd64, cancellationToken).ConfigureAwait(false);
+                offset += (ulong)dd64.Length;
+            }
+            else
+            {
+                if (written >= 0xFFFFFFFFUL)
+                {
+                    throw new InvalidDataException("File grew past 4 GiB during ZIP32 streaming.");
+                }
 
-            await output.WriteAsync(dd, cancellationToken);
-            offset += dd.Length;
+                var dd = new byte[16];
+                BinaryPrimitives.WriteUInt32LittleEndian(dd.AsSpan(0, 4), 0x08074B50u);
+                BinaryPrimitives.WriteUInt32LittleEndian(dd.AsSpan(4, 4), crc);
+                BinaryPrimitives.WriteUInt32LittleEndian(dd.AsSpan(8, 4), (uint)written);
+                BinaryPrimitives.WriteUInt32LittleEndian(dd.AsSpan(12, 4), (uint)written);
+                await output.WriteAsync(dd, cancellationToken).ConfigureAwait(false);
+                offset += (ulong)dd.Length;
+            }
 
-            centralDirectory.Add(new CentralEntry(nameBytes, crc, written, localOffset, dosTime, dosDate));
+            centralDirectory.Add(new CentralEntry(nameBytes, crc, written, localOffset, dosTime, dosDate, useZip64Entry));
         }
 
         // 4. Central Directory Records
-        var cdStartOffset = (uint)offset;
-        long cdSize = 0;
+        var cdStartOffset = offset;
+        ulong cdSize = 0;
 
         foreach (var ce in centralDirectory)
         {
-            var cdr = new byte[46 + ce.NameBytes.Length];
+            var needSize64 = ce.UseZip64 || ce.Size >= 0xFFFFFFFFUL;
+            var needOffset64 = ce.UseZip64 || ce.LocalHeaderOffset >= 0xFFFFFFFFUL;
+            var extraDataLen = (needSize64 ? 16 : 0) + (needOffset64 ? 8 : 0);
+            var extraTotalLen = extraDataLen > 0 ? 4 + extraDataLen : 0;
+
+            var cdr = new byte[46 + ce.NameBytes.Length + extraTotalLen];
             BinaryPrimitives.WriteUInt32LittleEndian(cdr.AsSpan(0, 4), 0x02014B50u);
-            BinaryPrimitives.WriteUInt16LittleEndian(cdr.AsSpan(4, 2), 20);
-            BinaryPrimitives.WriteUInt16LittleEndian(cdr.AsSpan(6, 2), 20);
+            BinaryPrimitives.WriteUInt16LittleEndian(cdr.AsSpan(4, 2), (ushort)(extraTotalLen > 0 ? 45 : 20));
+            BinaryPrimitives.WriteUInt16LittleEndian(cdr.AsSpan(6, 2), (ushort)(extraTotalLen > 0 ? 45 : 20));
             BinaryPrimitives.WriteUInt16LittleEndian(cdr.AsSpan(8, 2), FlagDataDescriptorAndUtf8);
             BinaryPrimitives.WriteUInt16LittleEndian(cdr.AsSpan(10, 2), 0); // Store
             BinaryPrimitives.WriteUInt16LittleEndian(cdr.AsSpan(12, 2), ce.DosTime);
             BinaryPrimitives.WriteUInt16LittleEndian(cdr.AsSpan(14, 2), ce.DosDate);
             BinaryPrimitives.WriteUInt32LittleEndian(cdr.AsSpan(16, 4), ce.Crc32);
-            BinaryPrimitives.WriteUInt32LittleEndian(cdr.AsSpan(20, 4), ce.Size);
-            BinaryPrimitives.WriteUInt32LittleEndian(cdr.AsSpan(24, 4), ce.Size);
+            BinaryPrimitives.WriteUInt32LittleEndian(cdr.AsSpan(20, 4), needSize64 ? 0xFFFFFFFFu : (uint)ce.Size);
+            BinaryPrimitives.WriteUInt32LittleEndian(cdr.AsSpan(24, 4), needSize64 ? 0xFFFFFFFFu : (uint)ce.Size);
             BinaryPrimitives.WriteUInt16LittleEndian(cdr.AsSpan(28, 2), (ushort)ce.NameBytes.Length);
-            BinaryPrimitives.WriteUInt32LittleEndian(cdr.AsSpan(42, 4), ce.LocalHeaderOffset);
+            BinaryPrimitives.WriteUInt16LittleEndian(cdr.AsSpan(30, 2), (ushort)extraTotalLen);
+            BinaryPrimitives.WriteUInt32LittleEndian(cdr.AsSpan(42, 4), needOffset64 ? 0xFFFFFFFFu : (uint)ce.LocalHeaderOffset);
             Buffer.BlockCopy(ce.NameBytes, 0, cdr, 46, ce.NameBytes.Length);
 
-            await output.WriteAsync(cdr, cancellationToken);
-            cdSize += cdr.Length;
-            offset += cdr.Length;
+            if (extraTotalLen > 0)
+            {
+                var pos = 46 + ce.NameBytes.Length;
+                BinaryPrimitives.WriteUInt16LittleEndian(cdr.AsSpan(pos, 2), 0x0001);
+                BinaryPrimitives.WriteUInt16LittleEndian(cdr.AsSpan(pos + 2, 2), (ushort)extraDataLen);
+                pos += 4;
+                if (needSize64)
+                {
+                    BinaryPrimitives.WriteUInt64LittleEndian(cdr.AsSpan(pos, 8), ce.Size);
+                    BinaryPrimitives.WriteUInt64LittleEndian(cdr.AsSpan(pos + 8, 8), ce.Size);
+                    pos += 16;
+                }
+
+                if (needOffset64)
+                {
+                    BinaryPrimitives.WriteUInt64LittleEndian(cdr.AsSpan(pos, 8), ce.LocalHeaderOffset);
+                }
+            }
+
+            await output.WriteAsync(cdr, cancellationToken).ConfigureAwait(false);
+            cdSize += (ulong)cdr.Length;
+            offset += (ulong)cdr.Length;
         }
 
-        // 5. End of Central Directory (22 bytes)
+        // 5. Optional ZIP64 EOCD + Locator when counts/sizes/offsets exceed ZIP32 limits
+        var totalEntries = (ulong)centralDirectory.Count;
+        var needZip64Eocd = totalEntries >= 0xFFFFUL || cdSize >= 0xFFFFFFFFUL || cdStartOffset >= 0xFFFFFFFFUL;
+        if (needZip64Eocd)
+        {
+            var zip64EocdOffset = offset;
+            var eocd64 = new byte[56];
+            BinaryPrimitives.WriteUInt32LittleEndian(eocd64.AsSpan(0, 4), 0x06064B50u);
+            BinaryPrimitives.WriteUInt64LittleEndian(eocd64.AsSpan(4, 8), 44);
+            BinaryPrimitives.WriteUInt16LittleEndian(eocd64.AsSpan(12, 2), 45);
+            BinaryPrimitives.WriteUInt16LittleEndian(eocd64.AsSpan(14, 2), 45);
+            BinaryPrimitives.WriteUInt64LittleEndian(eocd64.AsSpan(24, 8), totalEntries);
+            BinaryPrimitives.WriteUInt64LittleEndian(eocd64.AsSpan(32, 8), totalEntries);
+            BinaryPrimitives.WriteUInt64LittleEndian(eocd64.AsSpan(40, 8), cdSize);
+            BinaryPrimitives.WriteUInt64LittleEndian(eocd64.AsSpan(48, 8), cdStartOffset);
+            await output.WriteAsync(eocd64, cancellationToken).ConfigureAwait(false);
+            offset += (ulong)eocd64.Length;
+
+            var loc64 = new byte[20];
+            BinaryPrimitives.WriteUInt32LittleEndian(loc64.AsSpan(0, 4), 0x07064B50u);
+            BinaryPrimitives.WriteUInt32LittleEndian(loc64.AsSpan(4, 4), 0);
+            BinaryPrimitives.WriteUInt64LittleEndian(loc64.AsSpan(8, 8), zip64EocdOffset);
+            BinaryPrimitives.WriteUInt32LittleEndian(loc64.AsSpan(16, 4), 1);
+            await output.WriteAsync(loc64, cancellationToken).ConfigureAwait(false);
+            offset += (ulong)loc64.Length;
+        }
+
+        // 6. End of Central Directory (22 bytes)
         var eocd = new byte[22];
         BinaryPrimitives.WriteUInt32LittleEndian(eocd.AsSpan(0, 4), 0x06054B50u);
-        BinaryPrimitives.WriteUInt16LittleEndian(eocd.AsSpan(8, 2), (ushort)centralDirectory.Count);
-        BinaryPrimitives.WriteUInt16LittleEndian(eocd.AsSpan(10, 2), (ushort)centralDirectory.Count);
-        BinaryPrimitives.WriteUInt32LittleEndian(eocd.AsSpan(12, 4), (uint)cdSize);
-        BinaryPrimitives.WriteUInt32LittleEndian(eocd.AsSpan(16, 4), cdStartOffset);
+        BinaryPrimitives.WriteUInt16LittleEndian(eocd.AsSpan(8, 2), totalEntries >= 0xFFFFUL ? (ushort)0xFFFF : (ushort)totalEntries);
+        BinaryPrimitives.WriteUInt16LittleEndian(eocd.AsSpan(10, 2), totalEntries >= 0xFFFFUL ? (ushort)0xFFFF : (ushort)totalEntries);
+        BinaryPrimitives.WriteUInt32LittleEndian(eocd.AsSpan(12, 4), cdSize >= 0xFFFFFFFFUL ? 0xFFFFFFFFu : (uint)cdSize);
+        BinaryPrimitives.WriteUInt32LittleEndian(eocd.AsSpan(16, 4), cdStartOffset >= 0xFFFFFFFFUL ? 0xFFFFFFFFu : (uint)cdStartOffset);
 
-        await output.WriteAsync(eocd, cancellationToken);
-        await output.FlushAsync(cancellationToken);
+        await output.WriteAsync(eocd, cancellationToken).ConfigureAwait(false);
+        await output.FlushAsync(cancellationToken).ConfigureAwait(false);
     }
 
     private static (ushort Time, ushort Date) GetDosTimestamp(DateTime dt)

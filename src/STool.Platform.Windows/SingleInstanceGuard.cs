@@ -19,7 +19,19 @@ public sealed class SingleInstanceGuard : IDisposable
 
     public bool TryAcquire()
     {
-        _mutex = new Mutex(initiallyOwned: true, MutexName, out var createdNew);
+        bool createdNew;
+        try
+        {
+            _mutex = new Mutex(initiallyOwned: true, MutexName, out createdNew);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Existing primary instance is running under a higher elevation level.
+            SignalPrimaryInstance();
+            IsPrimaryInstance = false;
+            return false;
+        }
+
         if (!createdNew)
         {
             _mutex.Dispose();
@@ -30,14 +42,22 @@ public sealed class SingleInstanceGuard : IDisposable
         }
 
         IsPrimaryInstance = true;
-        _wakeEvent = new EventWaitHandle(false, EventResetMode.AutoReset, WakeEventName);
-        _cts = new CancellationTokenSource();
-        _listenerThread = new Thread(ListenLoop)
+        try
         {
-            Name = "STool.SingleInstanceWake",
-            IsBackground = true
-        };
-        _listenerThread.Start();
+            _wakeEvent = new EventWaitHandle(false, EventResetMode.AutoReset, WakeEventName);
+            _cts = new CancellationTokenSource();
+            _listenerThread = new Thread(ListenLoop)
+            {
+                Name = "STool.SingleInstanceWake",
+                IsBackground = true
+            };
+            _listenerThread.Start();
+        }
+        catch
+        {
+            // Non-fatal: single-instance mutex is still held even if wake event fails.
+        }
+
         return true;
     }
 

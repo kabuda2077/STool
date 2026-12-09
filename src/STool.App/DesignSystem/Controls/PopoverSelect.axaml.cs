@@ -86,6 +86,28 @@ public partial class PopoverSelect : UserControl
         set => SetValue(AlignPopupRightProperty, value);
     }
 
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        if (_subscribed is null && Options is INotifyCollectionChanged incc)
+        {
+            _subscribed = incc;
+            _subscribed.CollectionChanged += OnOptionsCollectionChanged;
+            UpdateLabel();
+        }
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        DropPopup.IsOpen = false;
+        if (_subscribed is not null)
+        {
+            _subscribed.CollectionChanged -= OnOptionsCollectionChanged;
+            _subscribed = null;
+        }
+    }
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);

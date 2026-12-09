@@ -49,6 +49,7 @@
                   CornerRadius="6"
                   Background="#D918181D"
                   Padding="2"
+                  IsHitTestVisible="False"
                   Opacity="0">
             <Border.Transitions>
               <Transitions>

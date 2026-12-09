@@ -27,7 +27,10 @@ public sealed class AiConnectionClient : IDisposable
     {
         _logger = logger;
         _ownsHttpClient = httpClient is null;
-        _http = httpClient ?? new HttpClient
+        _http = httpClient ?? new HttpClient(new SocketsHttpHandler
+        {
+            PooledConnectionLifetime = TimeSpan.FromMinutes(10)
+        })
         {
             Timeout = TimeSpan.FromSeconds(30)
         };
@@ -93,6 +96,10 @@ public sealed class AiConnectionClient : IDisposable
             }
 
             return new AiModelsResult(true, models, $"已获取 {models.Count} 个模型");
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
         }
         catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -184,6 +191,11 @@ public sealed class AiConnectionClient : IDisposable
             _logger.Warn("AI", $"TestConnection failed ({(int)lastStatus}): {summary}");
             return new AiTestResult(false, sw.ElapsedMilliseconds, summary);
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            sw.Stop();
+            throw;
+        }
         catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             sw.Stop();
@@ -258,16 +270,16 @@ public sealed class AiConnectionClient : IDisposable
             using var doc = JsonDocument.Parse(body);
             if (doc.RootElement.TryGetProperty("error", out var err))
             {
-                if (err.ValueKind == JsonValueKind.Object && err.TryGetProperty("message", out var msg))
+                if (err.ValueKind == JsonValueKind.Object &&
+                    err.TryGetProperty("message", out var msg) &&
+                    msg.ValueKind == JsonValueKind.String)
                 {
-                    var s = msg.GetString()?.Trim();
-                    return s?.Length > 80 ? s[..80] + "…" : s;
+                    return SanitizeServerMessage(msg.GetString());
                 }
 
                 if (err.ValueKind == JsonValueKind.String)
                 {
-                    var s = err.GetString()?.Trim();
-                    return s?.Length > 80 ? s[..80] + "…" : s;
+                    return SanitizeServerMessage(err.GetString());
                 }
             }
         }
@@ -277,6 +289,14 @@ public sealed class AiConnectionClient : IDisposable
         }
 
         return null;
+    }
+
+    private static string? SanitizeServerMessage(string? raw)
+    {
+        var s = raw?.Trim();
+        if (string.IsNullOrEmpty(s)) return null;
+        s = System.Text.RegularExpressions.Regex.Replace(s, @"\b(sk|pk|key)-[A-Za-z0-9_\-]{8,}\b", "$1-***");
+        return s.Length > 80 ? s[..80] + "…" : s;
     }
 
     public void Dispose()

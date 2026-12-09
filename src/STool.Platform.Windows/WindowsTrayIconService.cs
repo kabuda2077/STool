@@ -15,12 +15,15 @@ namespace STool.Platform.Windows;
 public sealed class WindowsTrayIconService : IDisposable
 {
     private const uint TrayIconId = 1;
+    private const uint WmEndSession = 0x0016;
     private const uint WmTrayCallback = PInvoke.WM_APP + 20;
     private const uint WmExecuteWork = PInvoke.WM_APP + 21;
 
     private readonly DiagnosticLogger _logger;
     private readonly ConcurrentQueue<Action> _workQueue = new();
     private readonly ManualResetEventSlim _ready = new(false);
+    private readonly object _readyLock = new();
+    private volatile bool _disposed;
 
     private Thread? _messageThread;
     private HWND _hwnd;
@@ -31,7 +34,6 @@ public sealed class WindowsTrayIconService : IDisposable
     private string _tooltip = "STool";
     private bool _visible;
     private bool _addedToTray;
-    private bool _disposed;
 
     public WindowsTrayIconService(DiagnosticLogger logger)
     {
@@ -41,6 +43,7 @@ public sealed class WindowsTrayIconService : IDisposable
     public event Action? LeftClicked;
     public event Action<int, int>? RightClicked;
     public event Action? SystemThemeChanged;
+    public event Action? OsShutdownRequested;
 
     public void Start(byte[] iconPngBytes, string tooltip, bool isVisible)
     {
@@ -102,6 +105,7 @@ public sealed class WindowsTrayIconService : IDisposable
             _wmTaskbarCreated = PInvoke.RegisterWindowMessage(taskCreatedName);
         }
 
+        ushort registeredAtom = 0;
         fixed (char* classNamePtr = _windowClassName)
         {
             var wc = new WNDCLASSEXW
@@ -112,19 +116,21 @@ public sealed class WindowsTrayIconService : IDisposable
                 lpszClassName = classNamePtr
             };
 
-            PInvoke.RegisterClassEx(wc);
-
-            // Hidden top-level window (NOT HWND_MESSAGE) so it receives TaskbarCreated & WM_SETTINGCHANGE broadcasts.
-            _hwnd = PInvoke.CreateWindowEx(
-                0,
-                classNamePtr,
-                classNamePtr,
-                0,
-                0, 0, 0, 0,
-                HWND.Null,
-                default,
-                hInstance,
-                null);
+            registeredAtom = PInvoke.RegisterClassEx(wc);
+            if (registeredAtom != 0)
+            {
+                // Hidden top-level window (NOT HWND_MESSAGE) so it receives TaskbarCreated & WM_SETTINGCHANGE broadcasts.
+                _hwnd = PInvoke.CreateWindowEx(
+                    0,
+                    classNamePtr,
+                    classNamePtr,
+                    0,
+                    0, 0, 0, 0,
+                    HWND.Null,
+                    default,
+                    hInstance,
+                    null);
+            }
         }
 
         if (!_hwnd.IsNull)
@@ -134,10 +140,21 @@ public sealed class WindowsTrayIconService : IDisposable
         }
         else
         {
+            if (registeredAtom != 0 && _windowClassName is not null)
+            {
+                fixed (char* classNamePtr = _windowClassName)
+                {
+                    PInvoke.UnregisterClass(classNamePtr, hInstance);
+                }
+            }
+
             _logger.Error("TrayIcon", $"CreateWindowEx failed: Win32={Marshal.GetLastWin32Error()}");
         }
 
-        _ready.Set();
+        lock (_readyLock)
+        {
+            if (!_disposed) _ready.Set();
+        }
 
         if (_hwnd.IsNull)
         {
@@ -262,16 +279,23 @@ public sealed class WindowsTrayIconService : IDisposable
         if (msg == WmTrayCallback)
         {
             var trayEvent = (uint)(lParam.Value & 0xFFFF);
-            if (trayEvent == PInvoke.WM_LBUTTONUP)
+            try
             {
-                LeftClicked?.Invoke();
-            }
-            else if (trayEvent == PInvoke.WM_RBUTTONUP || trayEvent == PInvoke.WM_CONTEXTMENU)
-            {
-                if (PInvoke.GetCursorPos(out var pt))
+                if (trayEvent == PInvoke.WM_LBUTTONUP)
                 {
-                    RightClicked?.Invoke(pt.X, pt.Y);
+                    LeftClicked?.Invoke();
                 }
+                else if (trayEvent == PInvoke.WM_RBUTTONUP || trayEvent == PInvoke.WM_CONTEXTMENU)
+                {
+                    if (PInvoke.GetCursorPos(out var pt))
+                    {
+                        RightClicked?.Invoke(pt.X, pt.Y);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("TrayIcon", "Tray click callback failed", ex);
             }
 
             return new LRESULT(0);
@@ -281,7 +305,14 @@ public sealed class WindowsTrayIconService : IDisposable
         {
             while (_workQueue.TryDequeue(out var work))
             {
-                work();
+                try
+                {
+                    work();
+                }
+                catch (Exception ex)
+                {
+                    _logger.Error("TrayIcon", "Tray work item failed", ex);
+                }
             }
 
             return new LRESULT(0);
@@ -300,7 +331,33 @@ public sealed class WindowsTrayIconService : IDisposable
 
         if (msg == PInvoke.WM_SETTINGCHANGE)
         {
-            SystemThemeChanged?.Invoke();
+            var section = lParam.Value != 0 ? Marshal.PtrToStringUni(lParam.Value) : null;
+            if (string.Equals(section, "ImmersiveColorSet", StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    SystemThemeChanged?.Invoke();
+                }
+                catch (Exception ex)
+                {
+                    _logger.Error("TrayIcon", "SystemThemeChanged callback failed", ex);
+                }
+            }
+        }
+        else if (msg == WmEndSession && wParam.Value != 0)
+        {
+            RemoveTrayIconLocked();
+            DestroyIconHandleLocked();
+            try
+            {
+                OsShutdownRequested?.Invoke();
+            }
+            catch
+            {
+            }
+
+            PInvoke.PostQuitMessage(0);
+            return new LRESULT(0);
         }
 
         return PInvoke.DefWindowProc(hwnd, msg, wParam, lParam);
@@ -311,13 +368,17 @@ public sealed class WindowsTrayIconService : IDisposable
         if (_disposed) return;
         _disposed = true;
 
-        if (!_hwnd.IsNull)
+        var hwnd = _hwnd;
+        if (!hwnd.IsNull)
         {
             _workQueue.Enqueue(() => PInvoke.PostQuitMessage(0));
-            PInvoke.PostMessage(_hwnd, WmExecuteWork, default, default);
+            PInvoke.PostMessage(hwnd, WmExecuteWork, default, default);
             _messageThread?.Join(1500);
         }
 
-        _ready.Dispose();
+        lock (_readyLock)
+        {
+            _ready.Dispose();
+        }
     }
 }

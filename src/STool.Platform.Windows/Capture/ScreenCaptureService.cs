@@ -123,11 +123,15 @@ public sealed class CapturedDesktopFrame
 /// </summary>
 public sealed class ScreenCaptureService : IDisposable
 {
+    private static readonly TimeSpan IdleBufferReleaseDelay = TimeSpan.FromMinutes(3);
+
     private readonly object _lock = new();
     private HBITMAP _cachedBitmap;
     private unsafe void* _cachedBits;
     private int _cachedWidth;
     private int _cachedHeight;
+    private Timer? _idleReleaseTimer;
+    private bool _disposed;
 
     public Task<CapturedDesktopFrame> CaptureVirtualScreenAsync(CancellationToken cancellationToken = default) =>
         Task.Run(CaptureVirtualScreenSync, cancellationToken);
@@ -136,10 +140,16 @@ public sealed class ScreenCaptureService : IDisposable
     {
         lock (_lock)
         {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
             var vLeft = PInvoke.GetSystemMetrics(SYSTEM_METRICS_INDEX.SM_XVIRTUALSCREEN);
             var vTop = PInvoke.GetSystemMetrics(SYSTEM_METRICS_INDEX.SM_YVIRTUALSCREEN);
-            var vWidth = Math.Max(1, PInvoke.GetSystemMetrics(SYSTEM_METRICS_INDEX.SM_CXVIRTUALSCREEN));
-            var vHeight = Math.Max(1, PInvoke.GetSystemMetrics(SYSTEM_METRICS_INDEX.SM_CYVIRTUALSCREEN));
+            var vWidth = PInvoke.GetSystemMetrics(SYSTEM_METRICS_INDEX.SM_CXVIRTUALSCREEN);
+            var vHeight = PInvoke.GetSystemMetrics(SYSTEM_METRICS_INDEX.SM_CYVIRTUALSCREEN);
+            if (vWidth <= 0 || vHeight <= 0)
+            {
+                throw new InvalidOperationException("当前无法获取桌面画面（可能处于锁屏或无活动显示会话）。");
+            }
 
             var screenDc = PInvoke.GetDC(HWND.Null);
             if (screenDc.IsNull)
@@ -160,6 +170,12 @@ public sealed class ScreenCaptureService : IDisposable
                 EnsureReusableDibLocked(memDc, vWidth, vHeight);
 
                 oldObj = PInvoke.SelectObject(memDc, new HGDIOBJ(_cachedBitmap.Value));
+                if (oldObj.IsNull || (nint)oldObj.Value == -1)
+                {
+                    oldObj = default;
+                    throw new InvalidOperationException("无法绑定抓屏位图到绘图上下文。");
+                }
+
                 const ROP_CODE captureRop = ROP_CODE.SRCCOPY | ROP_CODE.CAPTUREBLT;
                 if (!PInvoke.BitBlt(memDc, 0, 0, vWidth, vHeight, screenDc, vLeft, vTop, captureRop))
                 {
@@ -170,6 +186,7 @@ public sealed class ScreenCaptureService : IDisposable
                 var copy = new byte[pixelCount * 4];
                 CopyWithOpaqueAlpha((uint*)_cachedBits, copy, pixelCount);
 
+                ScheduleIdleBufferReleaseLocked();
                 return new CapturedDesktopFrame(copy, vWidth, vHeight, vLeft, vTop);
             }
             finally
@@ -182,6 +199,26 @@ public sealed class ScreenCaptureService : IDisposable
 
                 _ = PInvoke.ReleaseDC(HWND.Null, screenDc);
             }
+        }
+    }
+
+    private void ScheduleIdleBufferReleaseLocked()
+    {
+        if (_disposed) return;
+
+        if (_idleReleaseTimer is null)
+        {
+            _idleReleaseTimer = new Timer(_ =>
+            {
+                lock (_lock)
+                {
+                    ReleaseCachedBitmapLocked();
+                }
+            }, null, IdleBufferReleaseDelay, Timeout.InfiniteTimeSpan);
+        }
+        else
+        {
+            _idleReleaseTimer.Change(IdleBufferReleaseDelay, Timeout.InfiniteTimeSpan);
         }
     }
 
@@ -263,6 +300,10 @@ public sealed class ScreenCaptureService : IDisposable
     {
         lock (_lock)
         {
+            if (_disposed) return;
+            _disposed = true;
+            _idleReleaseTimer?.Dispose();
+            _idleReleaseTimer = null;
             ReleaseCachedBitmapLocked();
         }
     }

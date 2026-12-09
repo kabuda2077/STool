@@ -34,22 +34,26 @@ public sealed class ClipboardRepository : IDisposable
             Directory.CreateDirectory(_paths.DataDirectory);
             var dbExists = File.Exists(_paths.ClipboardDbPath);
 
+            SqliteConnection? conn = null;
             try
             {
-                var conn = OpenConnection();
+                conn = OpenConnection();
                 if (dbExists && !VerifyDatabaseIntegrity(conn))
                 {
                     conn.Dispose();
+                    conn = null;
                     HandleCorruption("剪贴板数据库损坏，已备份并暂停记录");
                     return false;
                 }
 
                 EnsureSchema(conn);
                 _connection = conn;
+                conn = null;
                 return true;
             }
             catch (SqliteException ex)
             {
+                conn?.Dispose();
                 _logger.Error("ClipboardDb", "SQLite initialization failed; disabling clipboard DB to protect images.", ex);
                 HandleCorruption("剪贴板数据库损坏，已备份并暂停记录");
                 return false;
@@ -90,114 +94,134 @@ public sealed class ClipboardRepository : IDisposable
             var now = DateTimeOffset.UtcNow;
             var nowIso = now.ToString("O", CultureInfo.InvariantCulture);
 
-            using var tx = _connection!.BeginTransaction();
-            try
+            string? createdImagePath = null;
+            long? resultId = null;
+            List<string>? prunedImages = null;
+
+            using (var tx = _connection!.BeginTransaction())
             {
-                // Check existing duplicate by content_hash -> bump updated_at_utc to top
-                using (var findCmd = _connection.CreateCommand())
+                try
                 {
-                    findCmd.Transaction = tx;
-                    findCmd.CommandText = "SELECT id FROM clipboard_items WHERE content_hash = $hash LIMIT 1;";
-                    findCmd.Parameters.AddWithValue("$hash", hash);
-                    var existingObj = findCmd.ExecuteScalar();
-                    if (existingObj is long existingId)
+                    // Check existing duplicate by content_hash -> bump updated_at_utc to top
+                    using (var findCmd = _connection.CreateCommand())
                     {
-                        using var updCmd = _connection.CreateCommand();
-                        updCmd.Transaction = tx;
-                        updCmd.CommandText = """
-                            UPDATE clipboard_items
-                            SET updated_at_utc = $now,
-                                source_app = CASE WHEN $app <> '' THEN $app ELSE source_app END
-                            WHERE id = $id;
-                            """;
-                        updCmd.Parameters.AddWithValue("$now", nowIso);
-                        updCmd.Parameters.AddWithValue("$app", payload.SourceApp ?? string.Empty);
-                        updCmd.Parameters.AddWithValue("$id", existingId);
-                        updCmd.ExecuteNonQuery();
-
-                        tx.Commit();
-                        return GetByIdLocked(existingId);
-                    }
-                }
-
-                string? imageRelPath = null;
-                long byteSize;
-                string previewText;
-                string filePathsJson = "[]";
-
-                switch (payload.Kind)
-                {
-                    case ClipboardItemKind.Text:
-                        byteSize = Encoding.UTF8.GetByteCount(payload.TextContent);
-                        previewText = BuildTextPreview(payload.TextContent);
-                        break;
-                    case ClipboardItemKind.Image:
-                        Directory.CreateDirectory(_paths.ClipboardImagesDirectory);
-                        imageRelPath = $"{hash[..16]}.png";
-                        var fullImgPath = Path.Combine(_paths.ClipboardImagesDirectory, imageRelPath);
-                        if (!File.Exists(fullImgPath))
+                        findCmd.Transaction = tx;
+                        findCmd.CommandText = "SELECT id FROM clipboard_items WHERE content_hash = $hash LIMIT 1;";
+                        findCmd.Parameters.AddWithValue("$hash", hash);
+                        var existingObj = findCmd.ExecuteScalar();
+                        if (existingObj is long existingId)
                         {
-                            File.WriteAllBytes(fullImgPath, payload.ImagePngBytes!);
+                            using var updCmd = _connection.CreateCommand();
+                            updCmd.Transaction = tx;
+                            updCmd.CommandText = """
+                                UPDATE clipboard_items
+                                SET updated_at_utc = $now,
+                                    source_app = CASE WHEN $app <> '' THEN $app ELSE source_app END
+                                WHERE id = $id;
+                                """;
+                            updCmd.Parameters.AddWithValue("$now", nowIso);
+                            updCmd.Parameters.AddWithValue("$app", payload.SourceApp ?? string.Empty);
+                            updCmd.Parameters.AddWithValue("$id", existingId);
+                            updCmd.ExecuteNonQuery();
+
+                            tx.Commit();
+                            resultId = existingId;
+                        }
+                    }
+
+                    if (!resultId.HasValue)
+                    {
+                        string? imageRelPath = null;
+                        long byteSize;
+                        string previewText;
+                        string filePathsJson = "[]";
+
+                        switch (payload.Kind)
+                        {
+                            case ClipboardItemKind.Text:
+                                byteSize = Encoding.UTF8.GetByteCount(payload.TextContent);
+                                previewText = BuildTextPreview(payload.TextContent);
+                                break;
+                            case ClipboardItemKind.Image:
+                                Directory.CreateDirectory(_paths.ClipboardImagesDirectory);
+                                imageRelPath = $"{hash[..16]}.png";
+                                var fullImgPath = Path.Combine(_paths.ClipboardImagesDirectory, imageRelPath);
+                                if (!File.Exists(fullImgPath))
+                                {
+                                    var tmpImgPath = $"{fullImgPath}.{Guid.NewGuid():N}.tmp";
+                                    File.WriteAllBytes(tmpImgPath, payload.ImagePngBytes!);
+                                    File.Move(tmpImgPath, fullImgPath, overwrite: true);
+                                    createdImagePath = fullImgPath;
+                                }
+
+                                byteSize = payload.ImagePngBytes!.Length;
+                                previewText = $"图片 {payload.ImageWidth} × {payload.ImageHeight}";
+                                break;
+                            case ClipboardItemKind.Files:
+                                filePathsJson = payload.SerializeFilePaths();
+                                byteSize = ComputeTotalFileSize(payload.FilePaths);
+                                previewText = BuildFilesPreview(payload.FilePaths);
+                                break;
+                            default:
+                                return null;
                         }
 
-                        byteSize = payload.ImagePngBytes!.Length;
-                        previewText = $"图片 {payload.ImageWidth} × {payload.ImageHeight}";
-                        break;
-                    case ClipboardItemKind.Files:
-                        filePathsJson = payload.SerializeFilePaths();
-                        byteSize = ComputeTotalFileSize(payload.FilePaths);
-                        previewText = BuildFilesPreview(payload.FilePaths);
-                        break;
-                    default:
-                        return null;
-                }
+                        long insertedId;
+                        using (var insCmd = _connection.CreateCommand())
+                        {
+                            insCmd.Transaction = tx;
+                            insCmd.CommandText = """
+                                INSERT INTO clipboard_items (
+                                    kind, text_content, preview_text, file_paths_json,
+                                    image_rel_path, image_width, image_height, byte_size,
+                                    content_hash, source_app, is_favorite, created_at_utc, updated_at_utc
+                                )
+                                VALUES (
+                                    $kind, $text, $preview, $files,
+                                    $imgPath, $imgW, $imgH, $bytes,
+                                    $hash, $app, 0, $now, $now
+                                );
+                                SELECT last_insert_rowid();
+                                """;
+                            insCmd.Parameters.AddWithValue("$kind", (int)payload.Kind);
+                            insCmd.Parameters.AddWithValue("$text", payload.TextContent ?? string.Empty);
+                            insCmd.Parameters.AddWithValue("$preview", previewText);
+                            insCmd.Parameters.AddWithValue("$files", filePathsJson);
+                            insCmd.Parameters.AddWithValue("$imgPath", (object?)imageRelPath ?? DBNull.Value);
+                            insCmd.Parameters.AddWithValue("$imgW", payload.ImageWidth);
+                            insCmd.Parameters.AddWithValue("$imgH", payload.ImageHeight);
+                            insCmd.Parameters.AddWithValue("$bytes", byteSize);
+                            insCmd.Parameters.AddWithValue("$hash", hash);
+                            insCmd.Parameters.AddWithValue("$app", payload.SourceApp ?? string.Empty);
+                            insCmd.Parameters.AddWithValue("$now", nowIso);
+                            insertedId = (long)insCmd.ExecuteScalar()!;
+                        }
 
-                long insertedId;
-                using (var insCmd = _connection.CreateCommand())
+                        prunedImages = PruneNonFavoritesLocked(tx, Math.Max(1, maxNonFavoriteItems));
+                        tx.Commit();
+                        resultId = insertedId;
+                    }
+                }
+                catch
                 {
-                    insCmd.Transaction = tx;
-                    insCmd.CommandText = """
-                        INSERT INTO clipboard_items (
-                            kind, text_content, preview_text, file_paths_json,
-                            image_rel_path, image_width, image_height, byte_size,
-                            content_hash, source_app, is_favorite, created_at_utc, updated_at_utc
-                        )
-                        VALUES (
-                            $kind, $text, $preview, $files,
-                            $imgPath, $imgW, $imgH, $bytes,
-                            $hash, $app, 0, $now, $now
-                        );
-                        SELECT last_insert_rowid();
-                        """;
-                    insCmd.Parameters.AddWithValue("$kind", (int)payload.Kind);
-                    insCmd.Parameters.AddWithValue("$text", payload.TextContent ?? string.Empty);
-                    insCmd.Parameters.AddWithValue("$preview", previewText);
-                    insCmd.Parameters.AddWithValue("$files", filePathsJson);
-                    insCmd.Parameters.AddWithValue("$imgPath", (object?)imageRelPath ?? DBNull.Value);
-                    insCmd.Parameters.AddWithValue("$imgW", payload.ImageWidth);
-                    insCmd.Parameters.AddWithValue("$imgH", payload.ImageHeight);
-                    insCmd.Parameters.AddWithValue("$bytes", byteSize);
-                    insCmd.Parameters.AddWithValue("$hash", hash);
-                    insCmd.Parameters.AddWithValue("$app", payload.SourceApp ?? string.Empty);
-                    insCmd.Parameters.AddWithValue("$now", nowIso);
-                    insertedId = (long)insCmd.ExecuteScalar()!;
+                    try { tx.Rollback(); } catch { }
+                    if (createdImagePath is not null)
+                    {
+                        try { if (File.Exists(createdImagePath)) File.Delete(createdImagePath); } catch { }
+                    }
+                    throw;
                 }
+            }
 
-                var prunedImages = PruneNonFavoritesLocked(tx, Math.Max(1, maxNonFavoriteItems));
-                tx.Commit();
-
+            if (prunedImages is not null)
+            {
                 foreach (var img in prunedImages)
                 {
                     TryDeleteUnreferencedImageLocked(img);
                 }
+            }
 
-                return GetByIdLocked(insertedId);
-            }
-            catch
-            {
-                tx.Rollback();
-                throw;
-            }
+            return resultId.HasValue ? GetByIdLocked(resultId.Value) : null;
         }
     }
 
@@ -399,6 +423,7 @@ public sealed class ClipboardRepository : IDisposable
     {
         using var cmd = conn.CreateCommand();
         cmd.CommandText = """
+            PRAGMA busy_timeout = 5000;
             PRAGMA journal_mode = WAL;
             PRAGMA synchronous = NORMAL;
 
@@ -580,10 +605,21 @@ public sealed class ClipboardRepository : IDisposable
 
     public static string ComputeContentHash(ClipboardCapturePayload payload)
     {
+        if (payload.Kind == ClipboardItemKind.Image)
+        {
+            using var hasher = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            hasher.AppendData("I:"u8);
+            if (payload.ImagePngBytes is { Length: > 0 } imgBytes)
+            {
+                hasher.AppendData(imgBytes);
+            }
+
+            return Convert.ToHexString(hasher.GetHashAndReset());
+        }
+
         byte[] input = payload.Kind switch
         {
             ClipboardItemKind.Text => Encoding.UTF8.GetBytes("T:" + payload.TextContent),
-            ClipboardItemKind.Image => [0x49, 0x3A, .. (payload.ImagePngBytes ?? [])],
             ClipboardItemKind.Files => Encoding.UTF8.GetBytes("F:" + string.Join("\n", payload.FilePaths.OrderBy(p => p, StringComparer.OrdinalIgnoreCase))),
             _ => []
         };
@@ -645,8 +681,21 @@ public sealed class ClipboardRepository : IDisposable
     {
         lock (_dbLock)
         {
-            _connection?.Dispose();
-            _connection = null;
+            if (_connection is not null)
+            {
+                try
+                {
+                    using var cmd = _connection.CreateCommand();
+                    cmd.CommandText = "PRAGMA wal_checkpoint(TRUNCATE);";
+                    cmd.ExecuteNonQuery();
+                }
+                catch
+                {
+                }
+
+                _connection.Dispose();
+                _connection = null;
+            }
         }
     }
 }

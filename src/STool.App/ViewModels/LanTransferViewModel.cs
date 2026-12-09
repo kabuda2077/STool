@@ -102,6 +102,7 @@ public sealed partial class LanTransferViewModel : ObservableObject
     private readonly LanTransferServer _server;
     private readonly ConfigStore _configStore;
     private readonly Func<string, Task<bool>> _copyTextAction;
+    private bool _isWindowVisible;
 
     public event Action<string, FeedbackTone>? FeedbackRequested;
 
@@ -114,9 +115,25 @@ public sealed partial class LanTransferViewModel : ObservableObject
         _configStore = configStore;
         _copyTextAction = copyTextAction;
 
-        _server.StateChanged += snap => Dispatcher.UIThread.Post(() => ApplySnapshot(snap));
+        _server.StateChanged += snap =>
+        {
+            if (!_isWindowVisible) return;
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (_isWindowVisible) ApplySnapshot(snap);
+            });
+        };
         RefreshReceiveDirectoryDisplay();
         ApplySnapshot(_server.GetSnapshot());
+    }
+
+    public void SetWindowVisible(bool visible)
+    {
+        _isWindowVisible = visible;
+        if (visible)
+        {
+            ApplySnapshot(_server.GetSnapshot());
+        }
     }
 
     public ObservableCollection<LanTransferRowViewModel> WaitingRows { get; } = [];
@@ -194,11 +211,16 @@ public sealed partial class LanTransferViewModel : ObservableObject
     public void SetReceiveDirectory(string folderPath)
     {
         if (string.IsNullOrWhiteSpace(folderPath)) return;
-        var cfg = _configStore.Current;
-        cfg.Lan.ReceiveDirectory = folderPath;
-        _configStore.Save(cfg);
-        RefreshReceiveDirectoryDisplay();
-        FeedbackRequested?.Invoke("已更新接收目录", FeedbackTone.Normal);
+        try
+        {
+            _configStore.Update(cfg => cfg.Lan.ReceiveDirectory = folderPath);
+            RefreshReceiveDirectoryDisplay();
+            FeedbackRequested?.Invoke("已更新接收目录", FeedbackTone.Normal);
+        }
+        catch (Exception ex)
+        {
+            FeedbackRequested?.Invoke($"更新接收目录失败：{ex.Message}", FeedbackTone.Danger);
+        }
     }
 
     [RelayCommand]
@@ -243,13 +265,13 @@ public sealed partial class LanTransferViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private static void OpenTransferFolder(string? path)
+    private void OpenTransferFolder(string? path)
     {
         if (string.IsNullOrWhiteSpace(path)) return;
         var dir = Directory.Exists(path) ? path : Path.GetDirectoryName(path);
-        if (!string.IsNullOrWhiteSpace(dir) && Directory.Exists(dir))
+        if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir) || !WindowsShellHelper.OpenFolder(dir))
         {
-            WindowsShellHelper.OpenFolder(dir);
+            FeedbackRequested?.Invoke("目录不存在或无法打开", FeedbackTone.Warning);
         }
     }
 

@@ -7,7 +7,7 @@
 ## 1. 技术栈与目录规划
 
 - **运行时与框架**：`.NET 10 (C#)`、`net10.0-windows`（桌面端平台层与浮层） / `net10.0`（纯内核层）
-- **桌面 UI**：**Avalonia UI**（Skia GPU 硬件渲染、一致的高 DPI 排版与动效）
+- **桌面 UI**：**Avalonia UI**（Skia 纯软件渲染 + `RedirectionSurface` 组合，避免常驻托盘拉起独显/ANGLE 线程池与高刷屏后台 `DwmRenderTimerLoop` 空转；保持一致的高 DPI 排版与动效）
 - **MVVM 与依赖注入**：`CommunityToolkit.Mvvm` + `Microsoft.Extensions.DependencyInjection`
 - **Win32 / WinRT 互操作**：`Microsoft.Windows.CsWin32`（强类型源生成 P/Invoke，杜绝手写错误结构与 64 位截断）
 - **存储与检索**：SQLite + FTS5（`Microsoft.Data.Sqlite`）
@@ -49,14 +49,14 @@ STool.sln
   - 保留全部局域网安全加固：过滤 VPN/WSL/Docker 虚拟网卡、Host/Origin/CSRF 校验、IP 绑定会话、6 位配对码与记住设备（可吊销）、URL 路径穿越与符号链接防护、QR 一次性令牌置 `#hash` 并立刻擦除、支持手机多线程 `Range` 下载进度合并、下载完成后短暂宽限期与空闲超时、取消返回非 `2xx`（如 `499`）。
 
 ### 2.2 `STool.Platform.Windows`（Win32 / WinRT 隔离层）
-- **单实例与自启**：便携命名互斥锁 + 唤醒已有实例打开设置；开机自启写入当前 `exe` 路径，便携目录移动后自动更新；`Data/` 不可写时报错退出并释放锁。
+- **单实例与自启**：便携命名互斥锁 + 唤醒已有实例打开设置（跨权限隔离安全退出）；开机自启附带 `--silent` 参数静默驻留托盘不弹窗，便携目录移动后自动更新；`Data/` 不可写时报错退出并释放锁。
 - **全局热键（`RegisterHotKey`）**：高优先级同步响应；注册失败显式反馈；**严禁对 64 位 `IntPtr` 做有符号 `ToInt32()` 强转**。
 - **剪贴板监听与读写隔离**：
   - 监听读线程与写入线程拆分为**独立专用 STA 线程**，严禁在 UI 线程读取剪贴板；专用 STA 重试等待严禁使用 `await Task.Delay`（会切回 MTA 导致 COM 异常）。
   - 自写入通过自定义剪贴板格式标签精准去重（拒绝脆弱的时间窗过滤）。
   - 隐私格式（`ExcludeClipboardContentFromMonitorProcessing`、`Clipboard Viewer Ignore`、`CanIncludeInClipboardHistory`）严格 **fail-closed**；过滤空白占位图与排除进程。
-- **后台极速抓屏**：在后台线程通过预分配复用的 `CreateDIBSection` 缓冲执行全虚拟桌面抓帧（`BitBlt`），消除 UI 线程阻塞与每次截图反复分配大内存映射造成的缺页卡顿。
-- **Windows 本地 OCR（`Windows.Media.Ocr`）**：自动择优已安装语言包；0 行识别结果不视为成功（允许按配置回退或提示）；不永久缓存 `null` 引擎。
+- **后台极速抓屏**：在后台线程通过预分配复用的 `CreateDIBSection` 缓冲执行全虚拟桌面抓帧（`BitBlt`），空闲 3 分钟自动释放缓冲兼顾连拍响应与长期静默内存。
+- **Windows 本地 OCR（`Windows.Media.Ocr`）**：自动择优已安装语言包；超 `MaxImageDimension`（2600px）自动等比缩放识别并还原物理坐标；0 行识别结果不视为成功（允许按配置回退或提示）；不永久缓存 `null` 引擎。
 
 ### 2.3 `STool.Overlay`（独立 GPU 截图与钉图浮层）
 - **防僵尸与防焦点丢失铁律**：
@@ -68,6 +68,7 @@ STool.sln
 ### 2.4 `STool.App`（Avalonia 桌面应用）
 - 集中维护 [DESIGN.md](DESIGN.md) 对应的 `Tokens.axaml`、`Icons.axaml`（Lucide `StreamGeometry`）及 ~12 个核心原子控件。
 - 最小化系统托盘菜单（仅 `设置` / `退出 STool`），隐藏托盘图标后可通过 `Alt + 5` 或重复启动 `STool.exe` 唤出设置。
+- 退出与系统关机安全：所有常驻隐藏窗放行 `OSShutdown`/`ApplicationShutdown`，挂载全局未处理异常落盘（`Data/logs/`），优雅退出同步完成 Kestrel 停服与 SQLite WAL Checkpoint。
 
 ---
 

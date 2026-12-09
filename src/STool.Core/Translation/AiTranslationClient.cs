@@ -28,11 +28,19 @@ public sealed class AiTranslationClient : IDisposable
     private readonly DiagnosticLogger _logger;
     private readonly bool _ownsHttp;
 
+    private static readonly TimeSpan SseLineReadTimeout = TimeSpan.FromSeconds(30);
+
     public AiTranslationClient(DiagnosticLogger logger, HttpClient? httpClient = null)
     {
         _logger = logger;
         _ownsHttp = httpClient is null;
-        _http = httpClient ?? new HttpClient { Timeout = TimeSpan.FromSeconds(90) };
+        _http = httpClient ?? new HttpClient(new SocketsHttpHandler
+        {
+            PooledConnectionLifetime = TimeSpan.FromMinutes(10)
+        })
+        {
+            Timeout = TimeSpan.FromSeconds(90)
+        };
     }
 
     public async IAsyncEnumerable<string> StreamTranslateAsync(
@@ -123,7 +131,22 @@ public sealed class AiTranslationClient : IDisposable
                 request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
                 request.Content = new StringContent(JsonSerializer.Serialize(payloads[i]), Encoding.UTF8, "application/json");
 
-                response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+                try
+                {
+                    response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (TaskCanceledException ex)
+                {
+                    throw new TranslationException(TranslationErrorKind.NetworkOrService, "请求超时，请检查网络", ex);
+                }
+                catch (HttpRequestException ex)
+                {
+                    throw new TranslationException(TranslationErrorKind.NetworkOrService, "无法连接 AI 服务", ex);
+                }
                 if (response.IsSuccessStatusCode)
                 {
                     break;
@@ -170,7 +193,18 @@ public sealed class AiTranslationClient : IDisposable
             while (true)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var line = await reader.ReadLineAsync(cancellationToken);
+                string? line;
+                using var lineTimeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                lineTimeoutCts.CancelAfter(SseLineReadTimeout);
+                try
+                {
+                    line = await reader.ReadLineAsync(lineTimeoutCts.Token);
+                }
+                catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+                {
+                    throw new TranslationException(TranslationErrorKind.NetworkOrService, "响应流超时，请重试");
+                }
+
                 if (line is null)
                 {
                     break;

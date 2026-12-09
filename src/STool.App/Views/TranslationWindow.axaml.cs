@@ -51,12 +51,18 @@ public partial class TranslationWindow : Window
     private void HideWindow()
     {
         _viewModel?.CancelActiveTranslation();
+        FocusManager?.ClearFocus();
         Hide();
     }
 
     private void OnWindowClosing(object? sender, WindowClosingEventArgs e)
     {
-        if (_allowClose) return;
+        if (_allowClose || e.CloseReason is WindowCloseReason.OSShutdown or WindowCloseReason.ApplicationShutdown)
+        {
+            _viewModel?.CancelActiveTranslation();
+            return;
+        }
+
         e.Cancel = true;
         HideWindow();
     }

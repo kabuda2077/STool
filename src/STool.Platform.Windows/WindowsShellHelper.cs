@@ -4,13 +4,31 @@ namespace STool.Platform.Windows;
 
 public static class WindowsShellHelper
 {
-    public static void OpenFolder(string directoryPath)
+    public static bool OpenFolder(string directoryPath)
     {
-        Directory.CreateDirectory(directoryPath);
-        Process.Start(new ProcessStartInfo
+        if (string.IsNullOrWhiteSpace(directoryPath))
         {
-            FileName = directoryPath,
-            UseShellExecute = true
-        });
+            return false;
+        }
+
+        try
+        {
+            if (File.Exists(directoryPath))
+            {
+                return false;
+            }
+
+            Directory.CreateDirectory(directoryPath);
+            using var proc = Process.Start(new ProcessStartInfo
+            {
+                FileName = directoryPath,
+                UseShellExecute = true
+            });
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
     }
 }

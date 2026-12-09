@@ -28,7 +28,8 @@ public sealed class GlobalHotkeyService : IDisposable
     private string? _windowClassName;
     private WNDPROC? _wndProcDelegate;
     private bool _paused;
-    private bool _disposed;
+    private volatile bool _disposed;
+    private readonly object _readyLock = new();
 
     public GlobalHotkeyService(DiagnosticLogger logger)
     {
@@ -145,10 +146,7 @@ public sealed class GlobalHotkeyService : IDisposable
 
     private T InvokeOnMessageThread<T>(Func<T> func)
     {
-        if (_hwnd.IsNull)
-        {
-            throw new InvalidOperationException("Global hotkey message window is not initialized.");
-        }
+        ObjectDisposedException.ThrowIf(_disposed || _hwnd.IsNull, this);
 
         if (Thread.CurrentThread == _messageThread)
         {
@@ -160,15 +158,24 @@ public sealed class GlobalHotkeyService : IDisposable
         {
             try
             {
-                tcs.SetResult(func());
+                tcs.TrySetResult(func());
             }
             catch (Exception ex)
             {
-                tcs.SetException(ex);
+                tcs.TrySetException(ex);
             }
         });
 
-        PInvoke.PostMessage(_hwnd, WmExecuteWork, default, default);
+        if (_disposed || !PInvoke.PostMessage(_hwnd, WmExecuteWork, default, default))
+        {
+            throw new InvalidOperationException("Failed to post work to global hotkey message thread.");
+        }
+
+        if (!tcs.Task.Wait(TimeSpan.FromSeconds(3)))
+        {
+            throw new TimeoutException("Timed out waiting for global hotkey message thread.");
+        }
+
         return tcs.Task.GetAwaiter().GetResult();
     }
 
@@ -180,6 +187,7 @@ public sealed class GlobalHotkeyService : IDisposable
         var instanceHandle = new HINSTANCE(hInstance.Value);
         var hwndMessage = new HWND((nint)(-3));
 
+        ushort registeredAtom = 0;
         fixed (char* classNamePtr = _windowClassName)
         {
             var wc = new WNDCLASSEXW
@@ -190,24 +198,37 @@ public sealed class GlobalHotkeyService : IDisposable
                 lpszClassName = classNamePtr
             };
 
-            PInvoke.RegisterClassEx(wc);
-
-            _hwnd = PInvoke.CreateWindowEx(
-                0,
-                classNamePtr,
-                classNamePtr,
-                0,
-                0, 0, 0, 0,
-                hwndMessage,
-                default,
-                instanceHandle,
-                null);
+            registeredAtom = PInvoke.RegisterClassEx(wc);
+            if (registeredAtom != 0)
+            {
+                _hwnd = PInvoke.CreateWindowEx(
+                    0,
+                    classNamePtr,
+                    classNamePtr,
+                    0,
+                    0, 0, 0, 0,
+                    hwndMessage,
+                    default,
+                    instanceHandle,
+                    null);
+            }
         }
 
-        _ready.Set();
+        lock (_readyLock)
+        {
+            if (!_disposed) _ready.Set();
+        }
 
         if (_hwnd.IsNull)
         {
+            if (registeredAtom != 0 && _windowClassName is not null)
+            {
+                fixed (char* classNamePtr = _windowClassName)
+                {
+                    PInvoke.UnregisterClass(classNamePtr, instanceHandle);
+                }
+            }
+
             _logger.Error("Hotkeys", $"CreateWindowEx(HWND_MESSAGE) failed: Win32={Marshal.GetLastWin32Error()}");
             return;
         }
@@ -240,7 +261,14 @@ public sealed class GlobalHotkeyService : IDisposable
             if (rawId is >= (nuint)HotkeyAction.Screenshot and <= (nuint)HotkeyAction.Settings)
             {
                 var action = (HotkeyAction)(uint)rawId;
-                HotkeyPressed?.Invoke(action);
+                try
+                {
+                    HotkeyPressed?.Invoke(action);
+                }
+                catch (Exception ex)
+                {
+                    _logger.Error("Hotkeys", $"Hotkey handler for {action} failed", ex);
+                }
             }
 
             return new LRESULT(0);
@@ -250,7 +278,14 @@ public sealed class GlobalHotkeyService : IDisposable
         {
             while (_workQueue.TryDequeue(out var work))
             {
-                work();
+                try
+                {
+                    work();
+                }
+                catch (Exception ex)
+                {
+                    _logger.Error("Hotkeys", "Hotkey message-thread work item failed", ex);
+                }
             }
 
             return new LRESULT(0);
@@ -264,13 +299,17 @@ public sealed class GlobalHotkeyService : IDisposable
         if (_disposed) return;
         _disposed = true;
 
-        if (!_hwnd.IsNull)
+        var hwnd = _hwnd;
+        if (!hwnd.IsNull)
         {
             _workQueue.Enqueue(() => PInvoke.PostQuitMessage(0));
-            PInvoke.PostMessage(_hwnd, WmExecuteWork, default, default);
+            PInvoke.PostMessage(hwnd, WmExecuteWork, default, default);
             _messageThread?.Join(1500);
         }
 
-        _ready.Dispose();
+        lock (_readyLock)
+        {
+            _ready.Dispose();
+        }
     }
 }

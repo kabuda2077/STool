@@ -68,17 +68,27 @@ public partial class SettingsWindow : Window
 
     private void RequestHideOrClose()
     {
-        if (_viewModel is not null && !_viewModel.CanCloseWindow(() => Hide()))
+        if (_viewModel is not null && !_viewModel.CanCloseWindow(() => HideWindowCleanly()))
         {
             return;
         }
 
+        HideWindowCleanly();
+    }
+
+    private void HideWindowCleanly()
+    {
+        // Clear focus so hidden TextBox caret blink timers don't wake the UI thread while idle in tray.
+        FocusManager?.ClearFocus();
         Hide();
     }
 
     private void OnWindowClosing(object? sender, WindowClosingEventArgs e)
     {
-        if (_allowClose) return;
+        if (_allowClose || e.CloseReason is WindowCloseReason.OSShutdown or WindowCloseReason.ApplicationShutdown)
+        {
+            return;
+        }
 
         // Keep app alive in tray on window close; guard unsaved AI edits first.
         e.Cancel = true;

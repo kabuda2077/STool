@@ -25,16 +25,24 @@ public static class AppIconFactory
     private static readonly Geometry AppSGeometry = Geometry.Parse(AppSGeometryPath);
     private static readonly Geometry TraySGeometry = Geometry.Parse(TraySGeometryPath);
 
+    private static WindowIcon? _cachedAppIcon;
+
     /// <summary>
-    /// Creates the white-ceramic tile "S." icon used by STool windows and Alt+Tab.
+    /// Returns a cached white-ceramic tile "S." icon used by STool windows and Alt+Tab.
     /// </summary>
     public static WindowIcon CreateAppIcon()
     {
+        if (_cachedAppIcon is not null)
+        {
+            return _cachedAppIcon;
+        }
+
         using var bitmap = RenderAppIconBitmap(64);
         using var ms = new MemoryStream();
         bitmap.Save(ms);
         ms.Position = 0;
-        return new WindowIcon(ms);
+        _cachedAppIcon = new WindowIcon(ms);
+        return _cachedAppIcon;
     }
 
     /// <summary>

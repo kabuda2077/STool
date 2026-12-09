@@ -266,6 +266,7 @@ public sealed class SlidingSegmentedControl : Border
 
     private void OnHostLayoutUpdated(object? sender, EventArgs e)
     {
+        if (!IsVisible) return;
         UpdatePillPosition();
     }
 
@@ -280,9 +281,16 @@ public sealed class SlidingSegmentedControl : Border
         var target = _buttons[SelectedIndex];
         if (target.Bounds.Width <= 0) return;
 
-        _pill.IsVisible = true;
-        _pill.Width = target.Bounds.Width;
-        _pillTransform.X = target.Bounds.X;
+        if (!_pill.IsVisible) _pill.IsVisible = true;
+        if (Math.Abs(_pill.Width - target.Bounds.Width) > 0.05)
+        {
+            _pill.Width = target.Bounds.Width;
+        }
+
+        if (Math.Abs(_pillTransform.X - target.Bounds.X) > 0.05)
+        {
+            _pillTransform.X = target.Bounds.X;
+        }
     }
 
     private IBrush ResolveBrush(string key, Color fallback) =>

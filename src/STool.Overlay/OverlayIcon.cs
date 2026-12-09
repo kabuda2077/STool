@@ -33,6 +33,9 @@ public sealed class OverlayIcon : Control
 
     private Geometry? _parsed;
     private Geometry? _parsedSecondary;
+    private Pen? _cachedPen;
+    private IBrush? _cachedPenBrush;
+    private double _cachedPenWidth;
 
     static OverlayIcon()
     {
@@ -110,7 +113,14 @@ public sealed class OverlayIcon : Control
         if ((_parsed is null && _parsedSecondary is null) || StrokeBrush is null) return;
 
         var scale = Size / 24.0;
-        var pen = new Pen(StrokeBrush, StrokeWidth, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+        if (_cachedPen is null || !ReferenceEquals(_cachedPenBrush, StrokeBrush) || Math.Abs(_cachedPenWidth - StrokeWidth) > 0.001)
+        {
+            _cachedPenBrush = StrokeBrush;
+            _cachedPenWidth = StrokeWidth;
+            _cachedPen = new Pen(StrokeBrush, StrokeWidth, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+        }
+
+        var pen = _cachedPen;
         var fill = IsFilled ? StrokeBrush : null;
 
         using (context.PushTransform(Matrix.CreateScale(scale, scale)))

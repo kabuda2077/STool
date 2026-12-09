@@ -119,35 +119,62 @@ public sealed class ConfigStore
     public void Save(AppConfig config)
     {
         ArgumentNullException.ThrowIfNull(config);
-        var normalized = Normalize(config);
+        var normalized = Normalize(CloneConfig(config));
 
         lock (_ioLock)
         {
-            Directory.CreateDirectory(_paths.DataDirectory);
-            var json = JsonSerializer.Serialize(normalized, JsonOptions);
-            var tempPath = _paths.ConfigPath + ".tmp";
-
-            using (var fs = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None))
-            using (var writer = new StreamWriter(fs, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false)))
-            {
-                writer.Write(json);
-                writer.Flush();
-                fs.Flush(flushToDisk: true);
-            }
-
-            if (File.Exists(_paths.ConfigPath))
-            {
-                File.Replace(tempPath, _paths.ConfigPath, _paths.ConfigBackupPath, ignoreMetadataErrors: true);
-            }
-            else
-            {
-                File.Move(tempPath, _paths.ConfigPath);
-            }
-
-            _current = normalized;
+            SaveLocked(normalized);
         }
 
         ConfigChanged?.Invoke(normalized);
+    }
+
+    public AppConfig Update(Action<AppConfig> mutator)
+    {
+        ArgumentNullException.ThrowIfNull(mutator);
+        AppConfig updated;
+        lock (_ioLock)
+        {
+            var copy = CloneConfig(_current);
+            mutator(copy);
+            updated = Normalize(copy);
+            SaveLocked(updated);
+        }
+
+        ConfigChanged?.Invoke(updated);
+        return updated;
+    }
+
+    private void SaveLocked(AppConfig normalized)
+    {
+        Directory.CreateDirectory(_paths.DataDirectory);
+        var json = JsonSerializer.Serialize(normalized, JsonOptions);
+        var tempPath = _paths.ConfigPath + ".tmp";
+
+        using (var fs = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None))
+        using (var writer = new StreamWriter(fs, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false)))
+        {
+            writer.Write(json);
+            writer.Flush();
+            fs.Flush(flushToDisk: true);
+        }
+
+        if (File.Exists(_paths.ConfigPath))
+        {
+            File.Replace(tempPath, _paths.ConfigPath, _paths.ConfigBackupPath, ignoreMetadataErrors: true);
+        }
+        else
+        {
+            File.Move(tempPath, _paths.ConfigPath);
+        }
+
+        _current = normalized;
+    }
+
+    private static AppConfig CloneConfig(AppConfig source)
+    {
+        var json = JsonSerializer.Serialize(source, JsonOptions);
+        return JsonSerializer.Deserialize<AppConfig>(json, JsonOptions) ?? AppConfig.CreateDefault();
     }
 
     private static bool TryDeserializeFile(string path, out AppConfig? config, out bool isJsonCorruption)

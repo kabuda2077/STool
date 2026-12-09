@@ -57,6 +57,16 @@ public partial class ScreenshotOverlayWindow : Window
     private AnnotationTool _activeTool = AnnotationTool.None;
     private AnnotationSize _activeSize = AnnotationSize.Medium;
     private Color _activeColor = AnnotationPalette.Colors[0];
+    private static readonly Cursor CrossCursor = new(StandardCursorType.Cross);
+    private static readonly Cursor ArrowCursor = new(StandardCursorType.Arrow);
+    private static readonly Cursor IbeamCursor = new(StandardCursorType.Ibeam);
+    private static readonly Cursor TopLeftCursor = new(StandardCursorType.TopLeftCorner);
+    private static readonly Cursor TopRightCursor = new(StandardCursorType.TopRightCorner);
+    private static readonly Cursor SizeNsCursor = new(StandardCursorType.SizeNorthSouth);
+    private static readonly Cursor SizeWeCursor = new(StandardCursorType.SizeWestEast);
+    private static readonly Cursor SizeAllCursor = new(StandardCursorType.SizeAll);
+
+    private readonly Action<PinWindow>? _onPinWindowCreated;
     private AnnotationItem? _inProgressAnnotation;
     private Point _pendingTextPhys;
 
@@ -65,6 +75,7 @@ public partial class ScreenshotOverlayWindow : Window
     private bool _isBusy;
     private bool _isClosing;
     private bool _isCloaked;
+    private IDisposable? _uncloakFallbackTimer;
 
     public ScreenshotOverlayWindow()
     {
@@ -74,11 +85,13 @@ public partial class ScreenshotOverlayWindow : Window
     public ScreenshotOverlayWindow(
         CapturedDesktopFrame frame,
         IReadOnlyList<PhysicalRect> snapRects,
-        ScreenshotSessionCallbacks callbacks) : this()
+        ScreenshotSessionCallbacks callbacks,
+        Action<PinWindow>? onPinWindowCreated = null) : this()
     {
         _frame = frame;
         _snapRects = snapRects;
         _callbacks = callbacks;
+        _onPinWindowCreated = onPinWindowCreated;
 
         _desktopBitmap = AnnotationRenderer.CreateBitmapFromBgra(frame.BgraPixels, frame.Width, frame.Height);
         CaptureCanvas.DesktopFrame = frame;
@@ -100,7 +113,7 @@ public partial class ScreenshotOverlayWindow : Window
         // to eliminate post-show resize jumps, DWM fade/zoom transitions, and black-frame flash.
         var initialScale = ResolveInitialScale(frame.VirtualLeft, frame.VirtualTop);
         ApplyFrameLayout(frame, initialScale);
-        Cursor = new Cursor(StandardCursorType.Cross);
+        SetCursorIfChanged(CrossCursor);
         Position = new PixelPoint(frame.VirtualLeft, frame.VirtualTop);
         if (TryGetPlatformHandle() is { Handle: var preShowHwnd } && preShowHwnd != 0)
         {
@@ -115,9 +128,11 @@ public partial class ScreenshotOverlayWindow : Window
 
         Opened += OnOverlayOpened;
         Closed += OnOverlayClosed;
+        Deactivated += OnOverlayDeactivated;
         PointerPressed += OnOverlayPointerPressed;
         PointerMoved += OnOverlayPointerMoved;
         PointerReleased += OnOverlayPointerReleased;
+        PointerCaptureLost += OnOverlayPointerCaptureLost;
         KeyDown += OnOverlayKeyDown;
         KeyUp += OnOverlayKeyUp;
 
@@ -169,7 +184,8 @@ public partial class ScreenshotOverlayWindow : Window
         if (_isCloaked)
         {
             // Safety net in case compositor frame callback is delayed while cloaked.
-            DispatcherTimer.RunOnce(UncloakIfNeeded, TimeSpan.FromMilliseconds(90));
+            _uncloakFallbackTimer?.Dispose();
+            _uncloakFallbackTimer = DispatcherTimer.RunOnce(UncloakIfNeeded, TimeSpan.FromMilliseconds(90));
         }
         else
         {
@@ -188,6 +204,9 @@ public partial class ScreenshotOverlayWindow : Window
 
     private void UncloakIfNeeded()
     {
+        _uncloakFallbackTimer?.Dispose();
+        _uncloakFallbackTimer = null;
+
         if (!_isCloaked || _isClosing) return;
         _isCloaked = false;
 
@@ -198,6 +217,15 @@ public partial class ScreenshotOverlayWindow : Window
         }
 
         Activate();
+    }
+
+    private void OnOverlayDeactivated(object? sender, EventArgs e)
+    {
+        if (CaptureCanvas.IsPeekingOriginal)
+        {
+            CaptureCanvas.IsPeekingOriginal = false;
+            CaptureCanvas.InvalidateVisual();
+        }
     }
 
     private void InstallEscHook()
@@ -229,10 +257,25 @@ public partial class ScreenshotOverlayWindow : Window
     private void OnOverlayClosed(object? sender, EventArgs e)
     {
         _isClosing = true;
+        ReleaseResources();
+    }
+
+    public void ReleaseResources()
+    {
+        _uncloakFallbackTimer?.Dispose();
+        _uncloakFallbackTimer = null;
+        CaptureCanvas.FirstFrameRendered -= OnFirstFrameRendered;
         UninstallEscHook();
         _asyncTaskCts?.Cancel();
         _asyncTaskCts?.Dispose();
         _asyncTaskCts = null;
+
+        // Clear all visual references BEFORE disposing bitmaps to avoid Skia use-after-dispose.
+        CaptureCanvas.ReleaseResources();
+        _inProgressAnnotation?.DisposeCachedResources();
+        _inProgressAnnotation = null;
+        _history.Clear();
+        _inPlaceResult = null;
         _desktopBitmap?.Dispose();
         _desktopBitmap = null;
     }
@@ -357,6 +400,7 @@ public partial class ScreenshotOverlayWindow : Window
                 Tool = _activeTool,
                 Color = _activeColor,
                 StrokeWidth = AnnotationPalette.GetStrokeWidth(_activeSize),
+                MosaicBlockSize = AnnotationPalette.GetMosaicBlockSize(_activeSize),
                 Start = physPt,
                 End = physPt
             };
@@ -409,13 +453,13 @@ public partial class ScreenshotOverlayWindow : Window
         {
             if (IsOverUiChrome(e.Source as Visual))
             {
-                Cursor = new Cursor(StandardCursorType.Arrow);
+                SetCursorIfChanged(ArrowCursor);
                 return;
             }
 
             if (_selection is null)
             {
-                Cursor = new Cursor(StandardCursorType.Cross);
+                SetCursorIfChanged(CrossCursor);
                 CaptureCanvas.HoverSnapRect = FindSnapRectAt((int)physPt.X, (int)physPt.Y);
                 CaptureCanvas.ShowMagnifier = true;
                 CaptureCanvas.InvalidateVisual();
@@ -445,7 +489,12 @@ public partial class ScreenshotOverlayWindow : Window
             _inProgressAnnotation.End = physPt;
             if (_inProgressAnnotation.Tool == AnnotationTool.Pen)
             {
-                _inProgressAnnotation.Points.Add(physPt);
+                var pts = _inProgressAnnotation.Points;
+                if (pts.Count == 0 ||
+                    Math.Abs(physPt.X - pts[^1].X) + Math.Abs(physPt.Y - pts[^1].Y) >= 2.0)
+                {
+                    pts.Add(physPt);
+                }
             }
             CaptureCanvas.InvalidateVisual();
             return;
@@ -453,6 +502,7 @@ public partial class ScreenshotOverlayWindow : Window
 
         if (_dragMode == DragMode.MoveSelection)
         {
+            if (_showInPlaceOverlay || _inPlaceResult is not null) ClearInPlaceOverlay();
             var dx = (int)Math.Round(physPt.X - _dragStartPhys.X);
             var dy = (int)Math.Round(physPt.Y - _dragStartPhys.Y);
             var nx = Math.Clamp(_dragOriginSelection.X + dx, 0, Math.Max(0, _frame.Width - _dragOriginSelection.Width));
@@ -464,8 +514,27 @@ public partial class ScreenshotOverlayWindow : Window
         }
 
         // Resize handles
+        if (_showInPlaceOverlay || _inPlaceResult is not null) ClearInPlaceOverlay();
         _selection = ComputeResizedSelection(_dragOriginSelection, _dragMode, physPt - _dragStartPhys);
         CaptureCanvas.Selection = _selection;
+        CaptureCanvas.InvalidateVisual();
+    }
+
+    private void OnOverlayPointerCaptureLost(object? sender, PointerCaptureLostEventArgs e)
+    {
+        if (_dragMode == DragMode.None) return;
+
+        var mode = _dragMode;
+        _dragMode = DragMode.None;
+        if (mode == DragMode.DrawAnnotation && _inProgressAnnotation is not null)
+        {
+            _inProgressAnnotation.DisposeCachedResources();
+            _inProgressAnnotation = null;
+            CaptureCanvas.ActiveAnnotation = null;
+        }
+
+        CaptureCanvas.ShowMagnifier = _selection is null;
+        PositionToolbarsAndHints();
         CaptureCanvas.InvalidateVisual();
     }
 
@@ -546,7 +615,11 @@ public partial class ScreenshotOverlayWindow : Window
             return;
         }
 
-        if (e.Key == Key.C && !e.KeyModifiers.HasFlag(KeyModifiers.Control) && CaptureCanvas.PointerPhysical is { } pt && _frame is not null)
+        if (e.Key == Key.C &&
+            e.KeyModifiers == KeyModifiers.None &&
+            _selection is null &&
+            CaptureCanvas.PointerPhysical is { } pt &&
+            _frame is not null)
         {
             e.Handled = true;
             var (r, g, b) = _frame.SampleRgb((int)pt.X, (int)pt.Y);
@@ -681,31 +754,44 @@ public partial class ScreenshotOverlayWindow : Window
 
     private void OnPinClick(object? sender, RoutedEventArgs e)
     {
-        if (_frame is null || _selection is not { } sel) return;
+        if (_isBusy || _isClosing || _frame is null || _selection is not { } sel) return;
         CommitInlineText();
 
-        using var composite = AnnotationRenderer.RenderCompositeSelection(_frame, sel, _history.Items, _inPlaceResult?.Blocks, _showInPlaceOverlay);
-        using var ms = new MemoryStream();
-        composite.Save(ms);
-        ms.Position = 0;
-        var pinBmp = new Bitmap(ms);
+        Bitmap? pinBmp = null;
+        try
+        {
+            using var composite = AnnotationRenderer.RenderCompositeSelection(_frame, sel, _history.Items, _inPlaceResult?.Blocks, _showInPlaceOverlay);
+            using var ms = new MemoryStream();
+            composite.Save(ms);
+            ms.Position = 0;
+            pinBmp = new Bitmap(ms);
 
-        var pinPos = new PixelPoint(_frame.VirtualLeft + sel.X, _frame.VirtualTop + sel.Y);
-        var pinWin = new PinWindow(pinBmp, pinPos, CurrentScale);
-        CloseSafely();
-        pinWin.Show();
+            var pinPos = new PixelPoint(_frame.VirtualLeft + sel.X, _frame.VirtualTop + sel.Y);
+            var pinWin = new PinWindow(pinBmp, pinPos, CurrentScale);
+            pinBmp = null; // Ownership transferred to PinWindow
+            _onPinWindowCreated?.Invoke(pinWin);
+            CloseSafely();
+            pinWin.Show();
+        }
+        catch (Exception ex)
+        {
+            pinBmp?.Dispose();
+            ShowOverlayStatus($"钉图失败：{ex.Message}", isWarning: false, isError: true);
+        }
     }
 
     private async void OnOcrClick(object? sender, RoutedEventArgs e)
     {
-        if (_isBusy || _frame is null || _selection is not { } sel || _callbacks is null) return;
+        if (_isBusy || _isClosing || _frame is null || _selection is not { } sel || _callbacks is null) return;
         CommitInlineText();
 
         _isBusy = true;
         ShowOverlayStatus("正在识别文字…", isWarning: false, isError: false);
 
-        _asyncTaskCts?.Cancel();
+        var prevCts = _asyncTaskCts;
         _asyncTaskCts = new CancellationTokenSource();
+        try { prevCts?.Cancel(); } catch { }
+        prevCts?.Dispose();
 
         try
         {
@@ -736,7 +822,10 @@ public partial class ScreenshotOverlayWindow : Window
         }
         catch (Exception ex)
         {
-            ShowOverlayStatus($"识别失败：{ex.Message}", isWarning: false, isError: true);
+            if (!_isClosing)
+            {
+                ShowOverlayStatus($"识别失败：{ex.Message}", isWarning: false, isError: true);
+            }
         }
         finally
         {
@@ -746,7 +835,7 @@ public partial class ScreenshotOverlayWindow : Window
 
     private async void OnInPlaceTranslateClick(object? sender, RoutedEventArgs e)
     {
-        if (_isBusy || _frame is null || _selection is not { } sel || _callbacks is null) return;
+        if (_isBusy || _isClosing || _frame is null || _selection is not { } sel || _callbacks is null) return;
         CommitInlineText();
 
         // Toggle off if already active
@@ -763,13 +852,16 @@ public partial class ScreenshotOverlayWindow : Window
         _isBusy = true;
         ShowOverlayStatus("正在原位翻译…", isWarning: false, isError: false);
 
-        _asyncTaskCts?.Cancel();
+        var prevCts = _asyncTaskCts;
         _asyncTaskCts = new CancellationTokenSource();
+        try { prevCts?.Cancel(); } catch { }
+        prevCts?.Dispose();
 
         try
         {
-            var cropped = _frame.CropBgra(sel);
-            var result = await _callbacks.RunInPlaceTranslateAsync(cropped, sel.Width, sel.Height, _asyncTaskCts.Token);
+            var token = _asyncTaskCts.Token;
+            var cropped = await Task.Run(() => _frame.CropBgra(sel), token);
+            var result = await _callbacks.RunInPlaceTranslateAsync(cropped, sel.Width, sel.Height, token);
             if (_isClosing) return;
 
             if (result.Success && result.Blocks.Count > 0)
@@ -793,7 +885,10 @@ public partial class ScreenshotOverlayWindow : Window
         }
         catch (Exception ex)
         {
-            ShowOverlayStatus($"原位翻译失败：{ex.Message}", isWarning: false, isError: true);
+            if (!_isClosing)
+            {
+                ShowOverlayStatus($"原位翻译失败：{ex.Message}", isWarning: false, isError: true);
+            }
         }
         finally
         {
@@ -803,22 +898,42 @@ public partial class ScreenshotOverlayWindow : Window
 
     private async void OnCopyTranslatedTextClick(object? sender, RoutedEventArgs e)
     {
-        if (_callbacks is null || _inPlaceResult is null || string.IsNullOrWhiteSpace(_inPlaceResult.CombinedPlainText))
+        if (_isBusy || _isClosing || _callbacks is null || _inPlaceResult is null || string.IsNullOrWhiteSpace(_inPlaceResult.CombinedPlainText))
             return;
 
-        if (await _callbacks.CopyTextAsync(_inPlaceResult.CombinedPlainText))
+        _isBusy = true;
+        try
         {
-            CloseSafely();
-            _callbacks.ShowSystemFeedback?.Invoke("已复制译文", false);
+            if (await _callbacks.CopyTextAsync(_inPlaceResult.CombinedPlainText))
+            {
+                CloseSafely();
+                _callbacks.ShowSystemFeedback?.Invoke("已复制译文", false);
+            }
+            else if (!_isClosing)
+            {
+                ShowOverlayStatus("复制失败，请重试", isWarning: false, isError: true);
+            }
+        }
+        catch (Exception ex)
+        {
+            if (!_isClosing)
+            {
+                ShowOverlayStatus($"复制失败：{ex.Message}", isWarning: false, isError: true);
+            }
+        }
+        finally
+        {
+            _isBusy = false;
         }
     }
 
     private async void OnSaveClick(object? sender, RoutedEventArgs e)
     {
-        if (_frame is null || _selection is not { } sel) return;
+        if (_isBusy || _isClosing || _frame is null || _selection is not { } sel) return;
         CommitInlineText();
 
         // ARCHITECTURE.md §2.3: Bind proper Owner on Save dialog; cancel restores selection & annotations intact.
+        _isBusy = true;
         UninstallEscHook();
         Topmost = false;
         try
@@ -834,18 +949,34 @@ public partial class ScreenshotOverlayWindow : Window
                 ]
             });
 
-            if (file is not null)
+            if (file is not null && !_isClosing)
             {
-                using var composite = AnnotationRenderer.RenderCompositeSelection(_frame, sel, _history.Items, _inPlaceResult?.Blocks, _showInPlaceOverlay);
+                byte[] pngBytes;
+                using (var composite = AnnotationRenderer.RenderCompositeSelection(_frame, sel, _history.Items, _inPlaceResult?.Blocks, _showInPlaceOverlay))
+                using (var ms = new MemoryStream())
+                {
+                    composite.Save(ms);
+                    pngBytes = ms.ToArray();
+                }
+
                 await using var dst = await file.OpenWriteAsync();
-                composite.Save(dst);
+                await dst.WriteAsync(pngBytes);
+                await dst.FlushAsync();
                 CloseSafely();
                 _callbacks?.ShowSystemFeedback?.Invoke("已保存截图", false);
                 return;
             }
         }
+        catch (Exception ex)
+        {
+            if (!_isClosing)
+            {
+                ShowOverlayStatus($"保存失败：{ex.Message}", isWarning: false, isError: true);
+            }
+        }
         finally
         {
+            _isBusy = false;
             if (!_isClosing)
             {
                 Topmost = true;
@@ -861,39 +992,69 @@ public partial class ScreenshotOverlayWindow : Window
 
     private async Task ConfirmAndCopyAsync()
     {
-        if (_frame is null || _selection is not { } sel || _callbacks is null) return;
+        if (_isBusy || _isClosing || _frame is null || _selection is not { } sel || _callbacks is null) return;
         CommitInlineText();
 
+        _isBusy = true;
         try
         {
-            using var composite = AnnotationRenderer.RenderCompositeSelection(_frame, sel, _history.Items, _inPlaceResult?.Blocks, _showInPlaceOverlay);
-            using var ms = new MemoryStream();
-            composite.Save(ms);
-            var pngBytes = ms.ToArray();
+            byte[] pngBytes;
+            using (var composite = AnnotationRenderer.RenderCompositeSelection(_frame, sel, _history.Items, _inPlaceResult?.Blocks, _showInPlaceOverlay))
+            using (var ms = new MemoryStream())
+            {
+                composite.Save(ms);
+                pngBytes = ms.ToArray();
+            }
 
             if (await _callbacks.CopyImagePngAsync(pngBytes))
             {
                 CloseSafely();
                 _callbacks.ShowSystemFeedback?.Invoke("已复制截图", false);
             }
-            else
+            else if (!_isClosing)
             {
                 ShowOverlayStatus("复制失败，请重试", isWarning: false, isError: true);
             }
         }
         catch (Exception ex)
         {
-            ShowOverlayStatus($"截图复制失败：{ex.Message}", isWarning: false, isError: true);
+            if (!_isClosing)
+            {
+                ShowOverlayStatus($"截图复制失败：{ex.Message}", isWarning: false, isError: true);
+            }
+        }
+        finally
+        {
+            _isBusy = false;
         }
     }
 
     private async Task CopyColorAndCloseAsync(string hex)
     {
-        if (_callbacks is null) return;
-        if (await _callbacks.CopyTextAsync(hex))
+        if (_isBusy || _isClosing || _callbacks is null) return;
+        _isBusy = true;
+        try
         {
-            CloseSafely();
-            _callbacks.ShowSystemFeedback?.Invoke($"已复制 {hex}", false);
+            if (await _callbacks.CopyTextAsync(hex))
+            {
+                CloseSafely();
+                _callbacks.ShowSystemFeedback?.Invoke($"已复制 {hex}", false);
+            }
+            else if (!_isClosing)
+            {
+                ShowOverlayStatus("复制失败，请重试", isWarning: false, isError: true);
+            }
+        }
+        catch (Exception ex)
+        {
+            if (!_isClosing)
+            {
+                ShowOverlayStatus($"复制失败：{ex.Message}", isWarning: false, isError: true);
+            }
+        }
+        finally
+        {
+            _isBusy = false;
         }
     }
 
@@ -1090,11 +1251,19 @@ public partial class ScreenshotOverlayWindow : Window
         return r.Contains(logicalPt) ? DragMode.MoveSelection : DragMode.None;
     }
 
+    private void SetCursorIfChanged(Cursor desired)
+    {
+        if (!ReferenceEquals(Cursor, desired))
+        {
+            Cursor = desired;
+        }
+    }
+
     private void UpdateCursorForPoint(Point logicalPt)
     {
         if (_selection is null)
         {
-            Cursor = new Cursor(StandardCursorType.Cross);
+            SetCursorIfChanged(CrossCursor);
             return;
         }
 
@@ -1102,21 +1271,22 @@ public partial class ScreenshotOverlayWindow : Window
         {
             var inv = 1.0 / CurrentScale;
             var r = new Rect(_selection.X * inv, _selection.Y * inv, _selection.Width * inv, _selection.Height * inv);
-            Cursor = r.Contains(logicalPt)
-                ? new Cursor(_activeTool == AnnotationTool.Text ? StandardCursorType.Ibeam : StandardCursorType.Cross)
-                : new Cursor(StandardCursorType.Arrow);
+            SetCursorIfChanged(r.Contains(logicalPt)
+                ? (_activeTool == AnnotationTool.Text ? IbeamCursor : CrossCursor)
+                : ArrowCursor);
             return;
         }
 
-        Cursor = HitTestSelection(_selection, logicalPt) switch
+        var nextCursor = HitTestSelection(_selection, logicalPt) switch
         {
-            DragMode.ResizeNW or DragMode.ResizeSE => new Cursor(StandardCursorType.TopLeftCorner),
-            DragMode.ResizeNE or DragMode.ResizeSW => new Cursor(StandardCursorType.TopRightCorner),
-            DragMode.ResizeN or DragMode.ResizeS => new Cursor(StandardCursorType.SizeNorthSouth),
-            DragMode.ResizeW or DragMode.ResizeE => new Cursor(StandardCursorType.SizeWestEast),
-            DragMode.MoveSelection => new Cursor(StandardCursorType.SizeAll),
-            _ => new Cursor(StandardCursorType.Arrow)
+            DragMode.ResizeNW or DragMode.ResizeSE => TopLeftCursor,
+            DragMode.ResizeNE or DragMode.ResizeSW => TopRightCursor,
+            DragMode.ResizeN or DragMode.ResizeS => SizeNsCursor,
+            DragMode.ResizeW or DragMode.ResizeE => SizeWeCursor,
+            DragMode.MoveSelection => SizeAllCursor,
+            _ => ArrowCursor
         };
+        SetCursorIfChanged(nextCursor);
     }
 
     private bool IsOverUiChrome(Visual? source)

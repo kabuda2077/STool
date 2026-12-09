@@ -1,7 +1,9 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using STool.Core.Ocr;
 using STool.Platform.Windows.Capture;
 
@@ -30,11 +32,26 @@ public sealed class AnnotationItem
     public AnnotationTool Tool { get; init; }
     public Color Color { get; init; }
     public double StrokeWidth { get; init; }
+    public int MosaicBlockSize { get; init; } = 16;
     public Point Start { get; set; }
     public Point End { get; set; }
     public List<Point> Points { get; } = [];
     public string Text { get; set; } = string.Empty;
     public double FontSize { get; init; } = 18;
+
+    internal WriteableBitmap? CachedMosaicBitmap { get; set; }
+    internal int CachedMosaicX0 { get; set; }
+    internal int CachedMosaicY0 { get; set; }
+    internal int CachedMosaicX1 { get; set; }
+    internal int CachedMosaicY1 { get; set; }
+    internal int CachedMosaicBlock { get; set; }
+
+    public void DisposeCachedResources()
+    {
+        CachedMosaicBitmap?.Dispose();
+        CachedMosaicBitmap = null;
+        CachedMosaicX0 = CachedMosaicY0 = CachedMosaicX1 = CachedMosaicY1 = CachedMosaicBlock = 0;
+    }
 }
 
 public static class AnnotationPalette
@@ -87,7 +104,10 @@ public sealed class AnnotationHistory
     public void Commit(AnnotationItem item)
     {
         _committed.Add(item);
-        _redoStack.Clear();
+        while (_redoStack.Count > 0)
+        {
+            _redoStack.Pop().DisposeCachedResources();
+        }
     }
 
     public bool Undo()
@@ -108,14 +128,92 @@ public sealed class AnnotationHistory
 
     public void Clear()
     {
+        foreach (var item in _committed) item.DisposeCachedResources();
+        while (_redoStack.Count > 0) _redoStack.Pop().DisposeCachedResources();
         _committed.Clear();
-        _redoStack.Clear();
     }
 }
 
 public static class AnnotationRenderer
 {
     private static readonly Typeface UiTypeface = new("Segoe UI, Microsoft YaHei UI", FontStyle.Normal, FontWeight.Normal);
+    private static readonly Pen DarkBlockBorderPen = new(new SolidColorBrush(Color.FromArgb(40, 24, 24, 29)), 1);
+    private static readonly Pen LightBlockBorderPen = new(new SolidColorBrush(Color.FromArgb(45, 255, 255, 255)), 1);
+    private static readonly IBrush DarkTextBrush = new SolidColorBrush(Color.Parse("#18181D"));
+
+    public sealed record CachedInPlaceBlockRender(
+        Rect PhysicalBounds,
+        IBrush BackgroundBrush,
+        Pen BorderPen,
+        FormattedText TextLayout);
+
+    public static List<CachedInPlaceBlockRender> PrepareInPlaceBlockCache(
+        IReadOnlyList<TranslatedTextBlock> blocks,
+        CapturedDesktopFrame frame,
+        PhysicalRect selection)
+    {
+        var list = new List<CachedInPlaceBlockRender>(blocks.Count);
+        foreach (var blk in blocks)
+        {
+            const double pad = 3.0;
+            var bx = selection.X + blk.Bounds.X - pad;
+            var by = selection.Y + blk.Bounds.Y - pad;
+            var bw = Math.Max(20, blk.Bounds.Width + pad * 2);
+            var bh = Math.Max(16, blk.Bounds.Height + pad * 2);
+
+            var bg = SamplePerimeterBackgroundColor(frame, (int)bx, (int)by, (int)bw, (int)bh);
+            var luminance = 0.299 * bg.R + 0.587 * bg.G + 0.114 * bg.B;
+            var isLight = luminance > 140;
+
+            var bgBrush = new SolidColorBrush(Color.FromArgb(242, bg.R, bg.G, bg.B));
+            var borderPen = isLight ? DarkBlockBorderPen : LightBlockBorderPen;
+            var textBrush = isLight ? DarkTextBrush : Brushes.White;
+
+            var availW = Math.Max(12, bw - 6);
+            var availH = Math.Max(12, bh - 4);
+            var fontSize = FitFontSize(blk.TranslatedText, availW, availH, Math.Clamp(bh * 0.65, 11, 28));
+
+            var ft = new FormattedText(
+                blk.TranslatedText,
+                CultureInfo.CurrentUICulture,
+                FlowDirection.LeftToRight,
+                UiTypeface,
+                fontSize,
+                textBrush)
+            {
+                MaxTextWidth = availW,
+                MaxTextHeight = availH + 20
+            };
+
+            list.Add(new CachedInPlaceBlockRender(new Rect(bx, by, bw, bh), bgBrush, borderPen, ft));
+        }
+
+        return list;
+    }
+
+    public static void DrawCachedInPlaceBlocks(
+        DrawingContext ctx,
+        IReadOnlyList<CachedInPlaceBlockRender> cachedBlocks,
+        double offsetX,
+        double offsetY)
+    {
+        foreach (var item in cachedBlocks)
+        {
+            var drawRect = new Rect(
+                item.PhysicalBounds.X - offsetX,
+                item.PhysicalBounds.Y - offsetY,
+                item.PhysicalBounds.Width,
+                item.PhysicalBounds.Height);
+            ctx.DrawRectangle(item.BackgroundBrush, item.BorderPen, new RoundedRect(drawRect, 4));
+
+            var tx = drawRect.X + 3;
+            var ty = drawRect.Y + Math.Max(1, (drawRect.Height - item.TextLayout.Height) * 0.5);
+            using (ctx.PushClip(drawRect))
+            {
+                ctx.DrawText(item.TextLayout, new Point(tx, ty));
+            }
+        }
+    }
 
     public static void DrawAnnotation(
         DrawingContext ctx,
@@ -200,48 +298,8 @@ public static class AnnotationRenderer
         double offsetX,
         double offsetY)
     {
-        foreach (var blk in blocks)
-        {
-            var pad = 3.0;
-            var bx = selection.X + blk.Bounds.X - pad;
-            var by = selection.Y + blk.Bounds.Y - pad;
-            var bw = Math.Max(20, blk.Bounds.Width + pad * 2);
-            var bh = Math.Max(16, blk.Bounds.Height + pad * 2);
-
-            var bg = SamplePerimeterBackgroundColor(frame, (int)bx, (int)by, (int)bw, (int)bh);
-            var luminance = 0.299 * bg.R + 0.587 * bg.G + 0.114 * bg.B;
-            var fgColor = luminance > 140 ? Color.Parse("#18181D") : Colors.White;
-
-            var drawRect = new Rect(bx - offsetX, by - offsetY, bw, bh);
-            ctx.DrawRectangle(
-                new SolidColorBrush(Color.FromArgb(242, bg.R, bg.G, bg.B)),
-                new Pen(new SolidColorBrush(luminance > 140 ? Color.FromArgb(40, 24, 24, 29) : Color.FromArgb(45, 255, 255, 255)), 1),
-                new RoundedRect(drawRect, 4));
-
-            var textBrush = new SolidColorBrush(fgColor);
-            var availW = Math.Max(12, bw - 6);
-            var availH = Math.Max(12, bh - 4);
-            var fontSize = FitFontSize(blk.TranslatedText, availW, availH, Math.Clamp(bh * 0.65, 11, 28));
-
-            var ft = new FormattedText(
-                blk.TranslatedText,
-                CultureInfo.CurrentUICulture,
-                FlowDirection.LeftToRight,
-                UiTypeface,
-                fontSize,
-                textBrush)
-            {
-                MaxTextWidth = availW,
-                MaxTextHeight = availH + 20
-            };
-
-            var tx = drawRect.X + 3;
-            var ty = drawRect.Y + Math.Max(1, (drawRect.Height - ft.Height) * 0.5);
-            using (ctx.PushClip(drawRect))
-            {
-                ctx.DrawText(ft, new Point(tx, ty));
-            }
-        }
+        var cached = PrepareInPlaceBlockCache(blocks, frame, selection);
+        DrawCachedInPlaceBlocks(ctx, cached, offsetX, offsetY);
     }
 
     public static RenderTargetBitmap RenderCompositeSelection(
@@ -253,23 +311,30 @@ public static class AnnotationRenderer
     {
         var croppedBgra = frame.CropBgra(selection);
         var rtb = new RenderTargetBitmap(new PixelSize(selection.Width, selection.Height), new Vector(96, 96));
-
-        using var baseBmp = CreateBitmapFromBgra(croppedBgra, selection.Width, selection.Height);
-        using var ctx = rtb.CreateDrawingContext();
-
-        ctx.DrawImage(baseBmp, new Rect(0, 0, selection.Width, selection.Height));
-
-        foreach (var item in annotations)
+        try
         {
-            DrawAnnotation(ctx, item, frame, selection.X, selection.Y);
-        }
+            using var baseBmp = CreateBitmapFromBgra(croppedBgra, selection.Width, selection.Height);
+            using var ctx = rtb.CreateDrawingContext();
 
-        if (includeInPlaceBlocks && inPlaceBlocks is { Count: > 0 })
+            ctx.DrawImage(baseBmp, new Rect(0, 0, selection.Width, selection.Height));
+
+            foreach (var item in annotations)
+            {
+                DrawAnnotation(ctx, item, frame, selection.X, selection.Y);
+            }
+
+            if (includeInPlaceBlocks && inPlaceBlocks is { Count: > 0 })
+            {
+                DrawInPlaceTranslationBlocks(ctx, inPlaceBlocks, frame, selection, selection.X, selection.Y);
+            }
+
+            return rtb;
+        }
+        catch
         {
-            DrawInPlaceTranslationBlocks(ctx, inPlaceBlocks, frame, selection, selection.X, selection.Y);
+            rtb.Dispose();
+            throw;
         }
-
-        return rtb;
     }
 
     public static WriteableBitmap CreateBitmapFromBgra(byte[] bgra, int width, int height)
@@ -342,22 +407,66 @@ public static class AnnotationRenderer
         var rect = NormalizeRect(item.Start, item.End);
         if (rect.Width < 2 || rect.Height < 2) return;
 
-        var block = Math.Max(8, (int)Math.Round(item.StrokeWidth * 3));
+        var block = Math.Max(8, item.MosaicBlockSize);
         var x0 = Math.Clamp((int)Math.Floor(rect.X), 0, frame.Width - 1);
         var y0 = Math.Clamp((int)Math.Floor(rect.Y), 0, frame.Height - 1);
         var x1 = Math.Clamp((int)Math.Ceiling(rect.Right), 0, frame.Width);
         var y1 = Math.Clamp((int)Math.Ceiling(rect.Bottom), 0, frame.Height);
+        if (x1 <= x0 || y1 <= y0) return;
 
-        for (var by = y0; by < y1; by += block)
+        var cols = (x1 - x0 + block - 1) / block;
+        var rows = (y1 - y0 + block - 1) / block;
+        if (cols <= 0 || rows <= 0) return;
+
+        if (item.CachedMosaicBitmap is null ||
+            item.CachedMosaicX0 != x0 ||
+            item.CachedMosaicY0 != y0 ||
+            item.CachedMosaicX1 != x1 ||
+            item.CachedMosaicY1 != y1 ||
+            item.CachedMosaicBlock != block)
         {
-            var bh = Math.Min(block, y1 - by);
-            for (var bx = x0; bx < x1; bx += block)
+            item.CachedMosaicBitmap?.Dispose();
+            var bmp = new WriteableBitmap(
+                new PixelSize(cols, rows),
+                new Vector(96, 96),
+                PixelFormat.Bgra8888,
+                AlphaFormat.Opaque);
+
+            var rowBuf = new byte[cols * 4];
+            using (var fb = bmp.Lock())
             {
-                var bw = Math.Min(block, x1 - bx);
-                var (r, g, b) = SampleAverageRgb(frame, bx, by, bw, bh);
-                var cellBrush = new SolidColorBrush(Color.FromRgb(r, g, b));
-                ctx.DrawRectangle(cellBrush, null, new Rect(bx - offsetX, by - offsetY, bw, bh));
+                for (var ry = 0; ry < rows; ry++)
+                {
+                    var by = y0 + ry * block;
+                    var bh = Math.Min(block, y1 - by);
+                    for (var rx = 0; rx < cols; rx++)
+                    {
+                        var bx = x0 + rx * block;
+                        var bw = Math.Min(block, x1 - bx);
+                        var (r, g, b) = SampleAverageRgb(frame, bx, by, bw, bh);
+                        var d = rx * 4;
+                        rowBuf[d] = b;
+                        rowBuf[d + 1] = g;
+                        rowBuf[d + 2] = r;
+                        rowBuf[d + 3] = 255;
+                    }
+
+                    Marshal.Copy(rowBuf, 0, fb.Address + ry * fb.RowBytes, rowBuf.Length);
+                }
             }
+
+            item.CachedMosaicBitmap = bmp;
+            item.CachedMosaicX0 = x0;
+            item.CachedMosaicY0 = y0;
+            item.CachedMosaicX1 = x1;
+            item.CachedMosaicY1 = y1;
+            item.CachedMosaicBlock = block;
+        }
+
+        var drawRect = new Rect(x0 - offsetX, y0 - offsetY, x1 - x0, y1 - y0);
+        using (ctx.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.None }))
+        {
+            ctx.DrawImage(item.CachedMosaicBitmap, drawRect);
         }
     }
 

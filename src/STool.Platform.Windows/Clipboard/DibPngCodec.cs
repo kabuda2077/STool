@@ -136,6 +136,7 @@ internal static class DibPngCodec
 
         width = BinaryPrimitives.ReadInt32LittleEndian(dib[4..8]);
         var rawHeight = BinaryPrimitives.ReadInt32LittleEndian(dib[8..12]);
+        if (rawHeight == int.MinValue) return false;
         var topDown = rawHeight < 0;
         height = Math.Abs(rawHeight);
         var bpp = BinaryPrimitives.ReadUInt16LittleEndian(dib[14..16]);
@@ -147,11 +148,16 @@ internal static class DibPngCodec
         // Support BI_RGB (0) and BI_BITFIELDS (3)
         if (compression != 0 && compression != 3) return false;
 
-        var maskBytes = (compression == 3 && headerSize == 40) ? 12 : 0;
-        var paletteBytes = (int)clrUsed * 4;
-        var pixelOffset = headerSize + maskBytes + paletteBytes;
+        var maskBytes = (compression == 3 && headerSize == 40) ? 12L : 0L;
+        var paletteBytes = (long)clrUsed * 4L;
+        var pixelOffsetLong = headerSize + maskBytes + paletteBytes;
         var stride = ((width * bpp + 31) / 32) * 4;
-        if (pixelOffset + (long)stride * height > dib.Length) return false;
+        if (pixelOffsetLong < headerSize || pixelOffsetLong > int.MaxValue || pixelOffsetLong + (long)stride * height > dib.Length)
+        {
+            return false;
+        }
+
+        var pixelOffset = (int)pixelOffsetLong;
 
         var rgba = new byte[width * height * 4];
         var anyNonZero = false;

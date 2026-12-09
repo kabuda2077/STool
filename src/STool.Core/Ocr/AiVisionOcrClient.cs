@@ -18,7 +18,13 @@ public sealed class AiVisionOcrClient : IDisposable
     {
         _logger = logger;
         _ownsHttp = httpClient is null;
-        _http = httpClient ?? new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+        _http = httpClient ?? new HttpClient(new SocketsHttpHandler
+        {
+            PooledConnectionLifetime = TimeSpan.FromMinutes(10)
+        })
+        {
+            Timeout = TimeSpan.FromSeconds(60)
+        };
     }
 
     public async Task<OcrResult> RecognizeImageAsync(
@@ -194,23 +200,43 @@ public sealed class AiVisionOcrClient : IDisposable
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", check.TrimmedKey);
             req.Content = new StringContent(JsonSerializer.Serialize(payloads[i]), Encoding.UTF8, "application/json");
 
-            using var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-            var body = await resp.Content.ReadAsStringAsync(cancellationToken);
-            lastStatus = resp.StatusCode;
-            lastBody = body;
-
-            if (resp.IsSuccessStatusCode)
+            HttpResponseMessage resp;
+            try
             {
-                var content = ExtractMessageContent(body) ?? string.Empty;
-                return ParseTranslatedBlocks(content, blocks.Count);
+                resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (TaskCanceledException ex)
+            {
+                throw new TranslationException(TranslationErrorKind.NetworkOrService, "请求超时，请检查网络", ex);
+            }
+            catch (HttpRequestException ex)
+            {
+                throw new TranslationException(TranslationErrorKind.NetworkOrService, "无法连接服务器", ex);
             }
 
-            if (resp.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.UnprocessableEntity && i == 0)
+            using (resp)
             {
-                continue;
-            }
+                var body = await resp.Content.ReadAsStringAsync(cancellationToken);
+                lastStatus = resp.StatusCode;
+                lastBody = body;
 
-            break;
+                if (resp.IsSuccessStatusCode)
+                {
+                    var content = ExtractMessageContent(body) ?? string.Empty;
+                    return ParseTranslatedBlocks(content, blocks.Count);
+                }
+
+                if (resp.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.UnprocessableEntity && i == 0)
+                {
+                    continue;
+                }
+
+                break;
+            }
         }
 
         var summary = AiConnectionClient.SummarizeHttpError(lastStatus, lastBody);
@@ -255,8 +281,10 @@ public sealed class AiVisionOcrClient : IDisposable
                         var id = el.TryGetProperty("id", out var idProp) && idProp.TryGetInt32(out var parsedId)
                             ? parsedId
                             : idx;
-                        var text = el.TryGetProperty("translation", out var trProp) ? trProp.GetString()
-                            : el.TryGetProperty("text", out var txProp) ? txProp.GetString()
+                        var text = el.TryGetProperty("translation", out var trProp) && trProp.ValueKind == JsonValueKind.String
+                                ? trProp.GetString()
+                            : el.TryGetProperty("text", out var txProp) && txProp.ValueKind == JsonValueKind.String
+                                ? txProp.GetString()
                             : null;
                         if (id >= 0 && id < expectedCount && !string.IsNullOrWhiteSpace(text))
                         {

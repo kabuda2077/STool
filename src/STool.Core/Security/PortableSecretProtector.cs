@@ -133,19 +133,26 @@ public sealed class PortableSecretProtector
                 return _cachedKey;
             }
 
-            if (!File.Exists(_paths.SecureKeyPath))
+            try
+            {
+                if (!File.Exists(_paths.SecureKeyPath))
+                {
+                    return null;
+                }
+
+                var key = File.ReadAllBytes(_paths.SecureKeyPath);
+                if (key.Length != KeyLength)
+                {
+                    return null;
+                }
+
+                _cachedKey = key;
+                return _cachedKey;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 return null;
             }
-
-            var key = File.ReadAllBytes(_paths.SecureKeyPath);
-            if (key.Length != KeyLength)
-            {
-                return null;
-            }
-
-            _cachedKey = key;
-            return _cachedKey;
         }
     }
 
@@ -170,7 +177,8 @@ public sealed class PortableSecretProtector
 
             if (File.Exists(_paths.SecureKeyPath))
             {
-                File.Replace(tmpPath, _paths.SecureKeyPath, null, ignoreMetadataErrors: true);
+                var backupPath = _paths.SecureKeyPath + ".bak";
+                File.Replace(tmpPath, _paths.SecureKeyPath, backupPath, ignoreMetadataErrors: true);
             }
             else
             {

@@ -89,7 +89,8 @@ public static class LanPathSecurity
                 return (false, null, "文件名包含非法字符");
             }
 
-            var baseName = Path.GetFileNameWithoutExtension(sanitized);
+            var dotIdx = sanitized.IndexOf('.');
+            var baseName = dotIdx >= 0 ? sanitized[..dotIdx] : sanitized;
             if (ReservedDeviceNames.Contains(baseName))
             {
                 sanitized = "_" + sanitized;
@@ -256,9 +257,15 @@ public sealed class LanSecurityManager
     public const string RememberCookieName = "stool_lan_dev";
     public const string CsrfHeaderName = "X-STool-Csrf";
 
+    private const int MaxSessions = 64;
+    private static readonly TimeSpan SessionIdleTtl = TimeSpan.FromHours(24);
+    private const int MaxPairFailuresPerWindow = 5;
+    private static readonly TimeSpan PairLockoutDuration = TimeSpan.FromSeconds(60);
+
     private readonly string _devicesPath;
     private readonly object _lock = new();
     private readonly ConcurrentDictionary<string, LanSession> _sessions = new();
+    private readonly Dictionary<string, (int Failures, DateTimeOffset WindowStartUtc, DateTimeOffset LockedUntilUtc)> _pairAttempts = new(StringComparer.Ordinal);
     private readonly HashSet<string> _rememberedTokenHashes = new(StringComparer.Ordinal);
 
     private string _pairCode = GeneratePairCode();
@@ -336,17 +343,34 @@ public sealed class LanSecurityManager
         return true;
     }
 
+    public bool IsPairRateLimited(string clientIp)
+    {
+        lock (_lock)
+        {
+            return IsRateLimitedLocked(clientIp, DateTimeOffset.UtcNow);
+        }
+    }
+
     public (bool Success, LanSession? Session, string? RememberToken) PairWithCode(string code, string clientIp, bool rememberDevice)
     {
         var normalized = new string((code ?? string.Empty).Where(char.IsDigit).ToArray());
+        var now = DateTimeOffset.UtcNow;
         lock (_lock)
         {
+            if (IsRateLimitedLocked(clientIp, now))
+            {
+                return (false, null, null);
+            }
+
             if (!CryptographicOperations.FixedTimeEquals(
                     Encoding.UTF8.GetBytes(normalized),
                     Encoding.UTF8.GetBytes(_pairCode)))
             {
+                RecordPairFailureLocked(clientIp, now);
                 return (false, null, null);
             }
+
+            _pairAttempts.Remove(clientIp);
         }
 
         var session = CreateSession(clientIp);
@@ -362,16 +386,24 @@ public sealed class LanSecurityManager
     public (bool Success, LanSession? Session, string? RememberToken) PairWithQrToken(string token, string clientIp, bool rememberDevice)
     {
         var candidate = (token ?? string.Empty).Trim();
+        var now = DateTimeOffset.UtcNow;
         lock (_lock)
         {
+            if (IsRateLimitedLocked(clientIp, now))
+            {
+                return (false, null, null);
+            }
+
             if (string.IsNullOrEmpty(candidate) ||
                 !CryptographicOperations.FixedTimeEquals(
                     Encoding.UTF8.GetBytes(candidate),
                     Encoding.UTF8.GetBytes(_qrOneTimeToken)))
             {
+                RecordPairFailureLocked(clientIp, now);
                 return (false, null, null);
             }
 
+            _pairAttempts.Remove(clientIp);
             // One-time QR token: rotate immediately upon successful pairing.
             _qrOneTimeToken = GenerateRandomToken();
         }
@@ -389,17 +421,25 @@ public sealed class LanSecurityManager
     public LanSession? ValidateOrRestoreSession(HttpContext context, bool requireCsrf)
     {
         var clientIp = NormalizeIp(context.Connection.RemoteIpAddress);
+        var now = DateTimeOffset.UtcNow;
         LanSession? session = null;
 
         if (context.Request.Cookies.TryGetValue(SessionCookieName, out var sid) &&
             !string.IsNullOrWhiteSpace(sid) &&
-            _sessions.TryGetValue(sid, out var existing) &&
-            string.Equals(existing.ClientIp, clientIp, StringComparison.Ordinal))
+            _sessions.TryGetValue(sid, out var existing))
         {
-            session = existing with { LastSeenUtc = DateTimeOffset.UtcNow };
-            _sessions[sid] = session;
+            if (now - existing.LastSeenUtc > SessionIdleTtl)
+            {
+                _sessions.TryRemove(sid, out _);
+            }
+            else if (string.Equals(existing.ClientIp, clientIp, StringComparison.Ordinal))
+            {
+                session = existing with { LastSeenUtc = now };
+                _sessions[sid] = session;
+            }
         }
-        else if (context.Request.Cookies.TryGetValue(RememberCookieName, out var devToken) &&
+        else if (!requireCsrf &&
+                 context.Request.Cookies.TryGetValue(RememberCookieName, out var devToken) &&
                  !string.IsNullOrWhiteSpace(devToken) &&
                  IsValidRememberedDevice(devToken))
         {
@@ -464,12 +504,68 @@ public sealed class LanSecurityManager
 
     private LanSession CreateSession(string clientIp)
     {
+        PruneExpiredSessions();
+
         var sid = GenerateRandomToken();
         var csrf = GenerateRandomToken();
         var now = DateTimeOffset.UtcNow;
         var session = new LanSession(sid, clientIp, csrf, now, now);
         _sessions[sid] = session;
         return session;
+    }
+
+    private void PruneExpiredSessions()
+    {
+        var now = DateTimeOffset.UtcNow;
+        foreach (var kv in _sessions)
+        {
+            if (now - kv.Value.LastSeenUtc > SessionIdleTtl)
+            {
+                _sessions.TryRemove(kv.Key, out _);
+            }
+        }
+
+        if (_sessions.Count >= MaxSessions)
+        {
+            foreach (var oldest in _sessions.OrderBy(kv => kv.Value.LastSeenUtc).Take(_sessions.Count - MaxSessions + 1))
+            {
+                _sessions.TryRemove(oldest.Key, out _);
+            }
+        }
+    }
+
+    private bool IsRateLimitedLocked(string clientIp, DateTimeOffset now)
+    {
+        if (!_pairAttempts.TryGetValue(clientIp, out var entry)) return false;
+        if (entry.LockedUntilUtc > now) return true;
+        if (now - entry.WindowStartUtc > PairLockoutDuration)
+        {
+            _pairAttempts.Remove(clientIp);
+        }
+
+        return false;
+    }
+
+    private void RecordPairFailureLocked(string clientIp, DateTimeOffset now)
+    {
+        if (_pairAttempts.Count > 256)
+        {
+            var expired = _pairAttempts
+                .Where(kv => now - kv.Value.WindowStartUtc > PairLockoutDuration && kv.Value.LockedUntilUtc <= now)
+                .Select(kv => kv.Key)
+                .ToList();
+            foreach (var key in expired) _pairAttempts.Remove(key);
+        }
+
+        if (!_pairAttempts.TryGetValue(clientIp, out var entry) || now - entry.WindowStartUtc > PairLockoutDuration)
+        {
+            _pairAttempts[clientIp] = (1, now, DateTimeOffset.MinValue);
+            return;
+        }
+
+        var failures = entry.Failures + 1;
+        var lockedUntil = failures >= MaxPairFailuresPerWindow ? now + PairLockoutDuration : DateTimeOffset.MinValue;
+        _pairAttempts[clientIp] = (failures, entry.WindowStartUtc, lockedUntil);
     }
 
     private string RegisterRememberedDevice()
@@ -521,7 +617,9 @@ public sealed class LanSecurityManager
             var dir = Path.GetDirectoryName(_devicesPath);
             if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
             var json = JsonSerializer.Serialize(_rememberedTokenHashes.ToList());
-            File.WriteAllText(_devicesPath, json, Encoding.UTF8);
+            var tmpPath = _devicesPath + ".tmp";
+            File.WriteAllText(tmpPath, json, Encoding.UTF8);
+            File.Move(tmpPath, _devicesPath, overwrite: true);
         }
         catch
         {

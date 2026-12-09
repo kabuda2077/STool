@@ -43,11 +43,15 @@ public partial class App : Application
     private GlobalHotkeyService? _hotkeyService;
     private WindowsClipboardService? _clipboardService;
     private ScreenshotSessionCoordinator? _screenshotCoordinator;
+    private readonly List<OcrResultWindow> _ocrResultWindows = [];
+    private IClassicDesktopStyleApplicationLifetime? _desktopLifetime;
     private bool _isOpeningLanTransfer;
+    private bool _isShuttingDown;
     private SingleInstanceGuard? _singleInstanceGuard;
 
     internal static SingleInstanceGuard? StartupSingleInstanceGuard { get; set; }
     internal static PortablePaths? StartupPaths { get; set; }
+    internal static DiagnosticLogger? StartupCrashLogger { get; set; }
 
     public override void Initialize()
     {
@@ -68,8 +72,16 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            _desktopLifetime = desktop;
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            desktop.ShutdownRequested += OnShutdownRequested;
             desktop.Exit += OnDesktopExit;
+
+            Dispatcher.UIThread.UnhandledException += (_, args) =>
+            {
+                (_services?.GetService<DiagnosticLogger>() ?? StartupCrashLogger)
+                    ?.Fatal("UIThread", "Unhandled UI thread exception", args.Exception);
+            };
 
             InitializeServices(desktop);
         }
@@ -77,12 +89,31 @@ public partial class App : Application
         base.OnFrameworkInitializationCompleted();
     }
 
+    private void OnShutdownRequested(object? sender, ShutdownRequestedEventArgs e)
+    {
+        _isShuttingDown = true;
+        _screenshotCoordinator?.ForceCloseActive();
+        CloseAllTransientWindows();
+        _lanTransferWindow?.ForceClose();
+        _clipboardWindow?.ForceClose();
+        _translationWindow?.ForceClose();
+        _settingsWindow?.ForceClose();
+        _trayMenuWindow?.ForceClose();
+    }
+
     private void InitializeServices(IClassicDesktopStyleApplicationLifetime desktop)
     {
         var paths = StartupPaths ?? new PortablePaths();
         var collection = new ServiceCollection();
         collection.AddSingleton(paths);
-        collection.AddSingleton<DiagnosticLogger>();
+        if (StartupCrashLogger is not null)
+        {
+            collection.AddSingleton(StartupCrashLogger);
+        }
+        else
+        {
+            collection.AddSingleton<DiagnosticLogger>();
+        }
         collection.AddSingleton<PortableSecretProtector>();
         collection.AddSingleton<ConfigStore>();
         collection.AddSingleton<AiConnectionClient>();
@@ -214,6 +245,8 @@ public partial class App : Application
             text => _clipboardService.WriteTextAsync(text));
 
         var startupArgs = desktop.Args ?? [];
+        var isSilentStart = startupArgs.Contains(AutoStartManager.SilentArg, StringComparer.OrdinalIgnoreCase);
+
         if (startupArgs.Contains("--translate", StringComparer.OrdinalIgnoreCase))
         {
             ShowTranslationWindow();
@@ -226,33 +259,31 @@ public partial class App : Application
         {
             ShowLanTransferWindow();
         }
-        else
+        else if (!isSilentStart)
         {
             ShowSettingsWindow();
         }
 
-        if (!string.IsNullOrWhiteSpace(loadResult.WarningMessage))
+        if (!isSilentStart)
         {
-            _settingsWindow?.ShowFeedback(loadResult.WarningMessage, FeedbackTone.Warning);
-        }
-        else if (clipboardRepo.IsDisabledDueToCorruption && !string.IsNullOrWhiteSpace(clipboardRepo.CorruptionWarning))
-        {
-            _settingsWindow?.ShowFeedback(clipboardRepo.CorruptionWarning, FeedbackTone.Warning);
-        }
-        else if (hotkeyResults.Values.Any(r => !r.Success))
-        {
-            var first = hotkeyResults.Values.First(r => !r.Success);
-            _settingsWindow?.ShowFeedback(first.ErrorMessage ?? "部分快捷键注册冲突", FeedbackTone.Warning);
+            if (!string.IsNullOrWhiteSpace(loadResult.WarningMessage))
+            {
+                _settingsWindow?.ShowFeedback(loadResult.WarningMessage, FeedbackTone.Warning);
+            }
+            else if (clipboardRepo.IsDisabledDueToCorruption && !string.IsNullOrWhiteSpace(clipboardRepo.CorruptionWarning))
+            {
+                _settingsWindow?.ShowFeedback(clipboardRepo.CorruptionWarning, FeedbackTone.Warning);
+            }
+            else if (hotkeyResults.Values.Any(r => !r.Success))
+            {
+                var first = hotkeyResults.Values.First(r => !r.Success);
+                _settingsWindow?.ShowFeedback(first.ErrorMessage ?? "部分快捷键注册冲突", FeedbackTone.Warning);
+            }
         }
     }
 
     private void SetupTrayIcon(IClassicDesktopStyleApplicationLifetime desktop, bool isVisible)
     {
-        // DESIGN.md §4.6: Custom-styled minimal tray context menu (Settings / Exit STool only).
-        _trayMenuWindow = new TrayMenuWindow(
-            onOpenSettings: () => ShowSettingsWindow(),
-            onExitApp: () => desktop.Shutdown());
-
         _trayIcon = _services!.GetRequiredService<WindowsTrayIconService>();
         _trayIcon.LeftClicked += () => Dispatcher.UIThread.Post(() =>
         {
@@ -261,15 +292,33 @@ public partial class App : Application
         });
         _trayIcon.RightClicked += (px, py) => Dispatcher.UIThread.Post(() =>
         {
-            _trayMenuWindow?.ShowAtPhysicalCursor(px, py);
+            if (_isShuttingDown) return;
+            // DESIGN.md §4.6: Lazy-construct custom minimal tray menu on first right-click.
+            _trayMenuWindow ??= new TrayMenuWindow(
+                onOpenSettings: () => ShowSettingsWindow(),
+                onExitApp: () => desktop.Shutdown());
+            _trayMenuWindow.ShowAtPhysicalCursor(px, py);
         });
         _trayIcon.SystemThemeChanged += () => Dispatcher.UIThread.Post(() =>
         {
-            _trayIcon?.UpdateIcon(AppIconFactory.CreateTrayIconPngBytes());
+            if (!_isShuttingDown)
+            {
+                _trayIcon?.UpdateIcon(AppIconFactory.CreateTrayIconPngBytes());
+            }
+        });
+        _trayIcon.OsShutdownRequested += () => Dispatcher.UIThread.Post(() =>
+        {
+            if (!_isShuttingDown)
+            {
+                desktop.Shutdown();
+            }
         });
         ActualThemeVariantChanged += (_, _) =>
         {
-            _trayIcon?.UpdateIcon(AppIconFactory.CreateTrayIconPngBytes());
+            if (!_isShuttingDown)
+            {
+                _trayIcon?.UpdateIcon(AppIconFactory.CreateTrayIconPngBytes());
+            }
         };
 
         _trayIcon.Start(AppIconFactory.CreateTrayIconPngBytes(), "STool", isVisible);
@@ -364,14 +413,28 @@ public partial class App : Application
             {
                 // Let Kestrel bind & generate QR/pair code before revealing (250ms cap so UI stays snappy).
                 var startTask = _lanTransferWindow.PrepareAndStartAsync();
+                _ = startTask.ContinueWith(
+                    t => _services?.GetService<DiagnosticLogger>()?.Error("LanTransfer", "Failed starting LAN transfer server", t.Exception),
+                    TaskContinuationOptions.OnlyOnFaulted);
                 await Task.WhenAny(startTask, Task.Delay(250));
             }
             else
             {
-                _ = _lanTransferWindow.PrepareAndStartAsync();
+                var startTask = _lanTransferWindow.PrepareAndStartAsync();
+                _ = startTask.ContinueWith(
+                    t => _services?.GetService<DiagnosticLogger>()?.Error("LanTransfer", "Failed refreshing LAN transfer server", t.Exception),
+                    TaskContinuationOptions.OnlyOnFaulted);
             }
 
-            WindowPresentationHelper.PresentSmoothly(_lanTransferWindow);
+            if (!_isShuttingDown)
+            {
+                _lanTransferViewModel.SetWindowVisible(true);
+                WindowPresentationHelper.PresentSmoothly(_lanTransferWindow);
+            }
+        }
+        catch (Exception ex)
+        {
+            _services?.GetService<DiagnosticLogger>()?.Error("LanTransfer", "ShowLanTransferWindowAsync failed", ex);
         }
         finally
         {
@@ -381,29 +444,65 @@ public partial class App : Application
 
     private void ShowOcrResultWindow(string recognizedText)
     {
-        if (_clipboardService is null) return;
+        if (_clipboardService is null || _isShuttingDown) return;
 
         var win = new OcrResultWindow(
             recognizedText,
             text => _clipboardService.WriteTextAsync(text),
             text => ShowTranslationWindow(text));
+        _ocrResultWindows.Add(win);
+        win.Closed += (_, _) => _ocrResultWindows.Remove(win);
         WindowPresentationHelper.PresentSmoothly(win);
+    }
+
+    private void CloseAllTransientWindows()
+    {
+        foreach (var win in _ocrResultWindows.ToList())
+        {
+            try { win.Close(); } catch { }
+        }
+
+        _ocrResultWindows.Clear();
     }
 
     private void OnDesktopExit(object? sender, ControlledApplicationLifetimeExitEventArgs e)
     {
+        _isShuttingDown = true;
         _screenshotCoordinator?.ForceCloseActive();
+        CloseAllTransientWindows();
         _lanTransferWindow?.ForceClose();
-        try { _lanTransferServer?.StopAsync().GetAwaiter().GetResult(); } catch { }
+        if (_lanTransferServer is not null)
+        {
+            try
+            {
+                // Offload to thread pool so Kestrel async shutdown never deadlocks the UI thread.
+                Task.Run(_lanTransferServer.StopAsync).Wait(TimeSpan.FromSeconds(2));
+            }
+            catch
+            {
+            }
+        }
+
         _clipboardWindow?.ForceClose();
         _clipboardViewModel?.Dispose();
         _translationWindow?.ForceClose();
+        _translationViewModel?.Dispose();
         _settingsWindow?.ForceClose();
         _trayMenuWindow?.ForceClose();
-        _trayIcon?.Dispose();
         _clipboardService?.Dispose();
-        _hotkeyService?.Dispose();
-        _services?.Dispose();
+
+        // Disposes all DI singletons cleanly (LanTransferServer, ClipboardRepository WAL checkpoint,
+        // ScreenCaptureService, GlobalHotkeyService, WindowsTrayIconService, HttpClients).
+        try
+        {
+            _services?.Dispose();
+        }
+        catch (Exception ex)
+        {
+            StartupCrashLogger?.Fatal("Exit", "DI container disposal failed", ex);
+        }
+
         _singleInstanceGuard?.Dispose();
+        _ = _desktopLifetime;
     }
 }

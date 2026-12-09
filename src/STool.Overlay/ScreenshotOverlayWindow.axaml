@@ -5,12 +5,12 @@
         Title="STool 截图"
         SystemDecorations="None"
         ExtendClientAreaToDecorationsHint="False"
-        TransparencyLevelHint="Transparent"
+        TransparencyLevelHint="None"
         Topmost="True"
         ShowInTaskbar="False"
         CanResize="False"
         WindowStartupLocation="Manual"
-        Background="Transparent">
+        Background="Black">
 
   <Window.Styles>
     <Style Selector="Button.tb-icon">

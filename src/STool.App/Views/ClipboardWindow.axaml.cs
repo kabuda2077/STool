@@ -61,12 +61,18 @@ public partial class ClipboardWindow : Window
     private void HideWindow()
     {
         CloseQuickLook();
+        FocusManager?.ClearFocus();
         Hide();
     }
 
     private void OnWindowClosing(object? sender, WindowClosingEventArgs e)
     {
-        if (_allowClose) return;
+        if (_allowClose || e.CloseReason is WindowCloseReason.OSShutdown or WindowCloseReason.ApplicationShutdown)
+        {
+            CloseQuickLook();
+            return;
+        }
+
         e.Cancel = true;
         HideWindow();
     }
@@ -204,7 +210,7 @@ public partial class ClipboardWindow : Window
             _viewModel.SelectedItem = item;
             if (e.ClickCount == 1)
             {
-                _ = _viewModel.CopyItemAsync(item, closeAfterCopy: false);
+                _ = CopySafelyAsync(item, closeAfterCopy: false);
             }
         }
     }
@@ -215,7 +221,20 @@ public partial class ClipboardWindow : Window
 
         if (sender is Control { DataContext: ClipboardItemViewModel item } && _viewModel is not null)
         {
-            _ = _viewModel.CopyItemAsync(item, closeAfterCopy: true);
+            _ = CopySafelyAsync(item, closeAfterCopy: true);
+        }
+    }
+
+    private async Task CopySafelyAsync(ClipboardItemViewModel item, bool closeAfterCopy)
+    {
+        if (_viewModel is null) return;
+        try
+        {
+            await _viewModel.CopyItemAsync(item, closeAfterCopy);
+        }
+        catch
+        {
+            Feedback.Show("复制失败，请重试", FeedbackTone.Danger);
         }
     }
 

@@ -56,6 +56,27 @@ public partial class EditableModelComboBox : UserControl
         set => SetValue(SuggestionsProperty, value);
     }
 
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        if (_subscribedCollection is null && Suggestions is INotifyCollectionChanged incc)
+        {
+            _subscribedCollection = incc;
+            _subscribedCollection.CollectionChanged += OnSuggestionsCollectionChanged;
+        }
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        DropPopup.IsOpen = false;
+        if (_subscribedCollection is not null)
+        {
+            _subscribedCollection.CollectionChanged -= OnSuggestionsCollectionChanged;
+            _subscribedCollection = null;
+        }
+    }
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);

@@ -50,10 +50,18 @@ public partial class FeedbackPill : UserControl
         };
     }
 
+    protected override void OnDetachedFromVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        _hideTimer.Stop();
+        _collapseTimer.Stop();
+    }
+
     public void Show(string message, FeedbackTone tone = FeedbackTone.Normal, int durationMs = 2400)
     {
         Dispatcher.UIThread.Post(() =>
         {
+            if (VisualRoot is null) return;
             _hideTimer.Stop();
             _collapseTimer.Stop();
 

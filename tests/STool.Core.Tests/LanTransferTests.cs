@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
 using STool.Core.Configuration;
 using STool.Core.Diagnostics;
 using STool.Core.Lan;
@@ -48,6 +49,10 @@ public sealed class LanTransferTests : IDisposable
         var reserved = LanPathSecurity.ResolveSafeReceivePath(root, "CON.txt");
         Assert.True(reserved.Ok);
         Assert.EndsWith("_CON.txt", reserved.FullPath!, StringComparison.Ordinal);
+
+        var multiDotReserved = LanPathSecurity.ResolveSafeReceivePath(root, "CON.tar.gz");
+        Assert.True(multiDotReserved.Ok);
+        Assert.EndsWith("_CON.tar.gz", multiDotReserved.FullPath!, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -179,6 +184,101 @@ public sealed class LanTransferTests : IDisposable
         Assert.Equal(0, server.GetSnapshot().RememberedDevices);
         using var afterRevoke = await http.GetAsync("/api/state");
         Assert.Equal(HttpStatusCode.Unauthorized, afterRevoke.StatusCode);
+    }
+
+    [Fact]
+    public async Task LanTransferServer_DisposesSynchronouslyInsideServiceProviderWithoutCrashing()
+    {
+        var paths = new PortablePaths(_tempRoot);
+        var logger = new DiagnosticLogger(paths);
+        var store = new ConfigStore(paths);
+        var port = LanNetworkHelper.FindAvailablePort(29000);
+
+        var services = new Microsoft.Extensions.DependencyInjection.ServiceCollection();
+        services.AddSingleton(paths);
+        services.AddSingleton(logger);
+        services.AddSingleton(store);
+        services.AddSingleton<LanTransferServer>();
+
+        using var sp = services.BuildServiceProvider();
+        var server = sp.GetRequiredService<LanTransferServer>();
+        Assert.True(await server.StartAsync(port));
+        Assert.True(server.IsRunning);
+
+        // Must NOT throw InvalidOperationException ("only implements IAsyncDisposable") or deadlock.
+        sp.Dispose();
+        Assert.False(server.IsRunning);
+    }
+
+    [Fact]
+    public async Task KestrelServer_RateLimitsPairCodeAndIsolatesConcurrentSameNameUploads()
+    {
+        var paths = new PortablePaths(_tempRoot);
+        var logger = new DiagnosticLogger(paths);
+        var store = new ConfigStore(paths);
+        var recvDir = Path.Combine(_tempRoot, "ConcurrentRecv");
+        var port = LanNetworkHelper.FindAvailablePort(29200);
+        store.Update(cfg =>
+        {
+            cfg.Lan.ReceiveDirectory = recvDir;
+            cfg.Lan.PreferredPort = port;
+        });
+
+        await using var server = new LanTransferServer(paths, store, logger);
+        Assert.True(await server.StartAsync(port));
+
+        var baseUri = new Uri($"http://127.0.0.1:{port}");
+        var cookies = new CookieContainer();
+        using var handler = new HttpClientHandler { CookieContainer = cookies };
+        using var http = new HttpClient(handler) { BaseAddress = baseUri };
+
+        // 1. Malformed JSON returns 400 (not 500)
+        using (var badJson = await http.PostAsync("/api/pair/code", new StringContent("{not-json", Encoding.UTF8, "application/json")))
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, badJson.StatusCode);
+        }
+
+        // 2. Concurrent uploads with identical filename preserve both files cleanly with zero leftover .stoolpart
+        var snap = server.GetSnapshot();
+        var pairBody = new StringContent(
+            JsonSerializer.Serialize(new { code = snap.PairCode, remember = false }),
+            Encoding.UTF8,
+            "application/json");
+        using var pairResp = await http.PostAsync("/api/pair/code", pairBody);
+        Assert.Equal(HttpStatusCode.OK, pairResp.StatusCode);
+        var csrf = JsonDocument.Parse(await pairResp.Content.ReadAsStringAsync()).RootElement.GetProperty("csrfToken").GetString()!;
+
+        Task<HttpResponseMessage> UploadAsync(byte fillByte)
+        {
+            var data = new byte[256 * 1024];
+            Array.Fill(data, fillByte);
+            var req = new HttpRequestMessage(HttpMethod.Post, "/api/upload?path=dup.bin")
+            {
+                Content = new ByteArrayContent(data)
+            };
+            req.Headers.Add(LanSecurityManager.CsrfHeaderName, csrf);
+            return http.SendAsync(req);
+        }
+
+        var responses = await Task.WhenAll(UploadAsync(0x11), UploadAsync(0x22));
+        foreach (var r in responses)
+        {
+            using (r) Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        }
+
+        var savedFiles = Directory.GetFiles(recvDir, "dup*.bin");
+        Assert.Equal(2, savedFiles.Length);
+        Assert.Empty(Directory.GetFiles(recvDir, "*.stoolpart"));
+
+        // 3. Brute-forcing wrong pair code triggers 429 lockout on the 5th failure
+        HttpStatusCode lastStatus = HttpStatusCode.OK;
+        for (var i = 0; i < 6; i++)
+        {
+            using var wrong = await http.PostAsync("/api/pair/code",
+                new StringContent("{\"code\":\"000000\",\"remember\":false}", Encoding.UTF8, "application/json"));
+            lastStatus = wrong.StatusCode;
+        }
+        Assert.Equal(HttpStatusCode.TooManyRequests, lastStatus);
     }
 
     public void Dispose()

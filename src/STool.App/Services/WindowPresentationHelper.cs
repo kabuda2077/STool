@@ -78,7 +78,18 @@ public static class WindowPresentationHelper
         var preHwnd = window.TryGetPlatformHandle()?.Handle ?? 0;
         var cloaked = preHwnd != 0 && WindowsDwmHelper.SetCloaked(preHwnd, true);
 
-        window.Show();
+        try
+        {
+            window.Show();
+        }
+        catch
+        {
+            if (cloaked && preHwnd != 0)
+            {
+                WindowsDwmHelper.SetCloaked(preHwnd, false);
+            }
+            throw;
+        }
 
         if (window.WindowState == WindowState.Minimized)
         {
@@ -86,22 +97,27 @@ public static class WindowPresentationHelper
         }
 
         var revealed = false;
+        IDisposable? fallbackTimer = null;
+
         void Reveal()
         {
+            fallbackTimer?.Dispose();
+            fallbackTimer = null;
+
             if (revealed || state.PresentationGeneration != generation) return;
             revealed = true;
 
-            var hwnd = window.TryGetPlatformHandle()?.Handle ?? preHwnd;
-            if (cloaked && hwnd != 0)
+            var handle = window.TryGetPlatformHandle()?.Handle ?? 0;
+            if (cloaked && handle != 0)
             {
-                WindowsDwmHelper.SetCloaked(hwnd, false);
+                WindowsDwmHelper.SetCloaked(handle, false);
             }
 
             if (!window.IsVisible) return;
 
-            if (hwnd != 0)
+            if (handle != 0)
             {
-                GlobalEscHook.EnsureForeground(hwnd);
+                GlobalEscHook.EnsureForeground(handle);
             }
 
             window.Activate();
@@ -114,7 +130,7 @@ public static class WindowPresentationHelper
             return;
         }
 
-        // Wait 2 compositor ticks: tick 1 builds & renders visual tree, tick 2 guarantees GPU presentation.
+        // Wait 2 compositor ticks: tick 1 builds & renders visual tree, tick 2 guarantees presentation.
         window.RequestAnimationFrame(_ =>
         {
             if (revealed || state.PresentationGeneration != generation) return;
@@ -122,6 +138,6 @@ public static class WindowPresentationHelper
         });
 
         // Safety fallback so a window can never stay cloaked if compositor callbacks are throttled.
-        DispatcherTimer.RunOnce(Reveal, TimeSpan.FromMilliseconds(120));
+        fallbackTimer = DispatcherTimer.RunOnce(Reveal, TimeSpan.FromMilliseconds(120));
     }
 }

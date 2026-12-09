@@ -59,8 +59,10 @@ public partial class LanTransferWindow : Window
     private void HandleCloseRequest()
     {
         QrPopover.IsOpen = false;
+        FocusManager?.ClearFocus();
         if (_viewModel is not null)
         {
+            _viewModel.SetWindowVisible(false);
             _viewModel.HandleWindowCloseLifecycle(out var notice);
             if (!string.IsNullOrWhiteSpace(notice))
             {
@@ -73,7 +75,13 @@ public partial class LanTransferWindow : Window
 
     private void OnWindowClosing(object? sender, WindowClosingEventArgs e)
     {
-        if (_allowClose) return;
+        if (_allowClose || e.CloseReason is WindowCloseReason.OSShutdown or WindowCloseReason.ApplicationShutdown)
+        {
+            QrPopover.IsOpen = false;
+            _viewModel?.SetWindowVisible(false);
+            return;
+        }
+
         e.Cancel = true;
         HandleCloseRequest();
     }
@@ -85,48 +93,69 @@ public partial class LanTransferWindow : Window
 
     private async void OnPickReceiveDirectoryClick(object? sender, RoutedEventArgs e)
     {
-        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        try
         {
-            Title = "选择接收目录",
-            AllowMultiple = false
-        });
+            var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+            {
+                Title = "选择接收目录",
+                AllowMultiple = false
+            });
 
-        var local = folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
-        if (!string.IsNullOrWhiteSpace(local))
+            var local = folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
+            if (!string.IsNullOrWhiteSpace(local))
+            {
+                _viewModel?.SetReceiveDirectory(local);
+            }
+        }
+        catch (Exception ex)
         {
-            _viewModel?.SetReceiveDirectory(local);
+            Feedback.Show($"无法选择目录：{ex.Message}", FeedbackTone.Danger);
         }
     }
 
     private async void OnPickFilesToSendClick(object? sender, RoutedEventArgs e)
     {
-        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        try
         {
-            Title = "选择要发送的文件",
-            AllowMultiple = true
-        });
+            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = "选择要发送的文件",
+                AllowMultiple = true
+            });
 
-        var paths = files
-            .Select(f => f.TryGetLocalPath())
-            .Where(p => !string.IsNullOrWhiteSpace(p))
-            .Cast<string>()
-            .ToList();
+            var paths = files
+                .Select(f => f.TryGetLocalPath())
+                .Where(p => !string.IsNullOrWhiteSpace(p))
+                .Cast<string>()
+                .ToList();
 
-        _viewModel?.EnqueuePaths(paths);
+            _viewModel?.EnqueuePaths(paths);
+        }
+        catch (Exception ex)
+        {
+            Feedback.Show($"无法选择文件：{ex.Message}", FeedbackTone.Danger);
+        }
     }
 
     private async void OnPickFolderToSendClick(object? sender, RoutedEventArgs e)
     {
-        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        try
         {
-            Title = "选择要发送的文件夹",
-            AllowMultiple = false
-        });
+            var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+            {
+                Title = "选择要发送的文件夹",
+                AllowMultiple = false
+            });
 
-        var local = folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
-        if (!string.IsNullOrWhiteSpace(local))
+            var local = folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
+            if (!string.IsNullOrWhiteSpace(local))
+            {
+                _viewModel?.EnqueuePaths([local]);
+            }
+        }
+        catch (Exception ex)
         {
-            _viewModel?.EnqueuePaths([local]);
+            Feedback.Show($"无法选择文件夹：{ex.Message}", FeedbackTone.Danger);
         }
     }
 

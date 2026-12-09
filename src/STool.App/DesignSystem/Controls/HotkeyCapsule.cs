@@ -139,6 +139,12 @@ public sealed class HotkeyCapsule : Button
         AnyRecordingChanged?.Invoke(true);
     }
 
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        CancelRecording();
+    }
+
     public void CancelRecording()
     {
         if (!IsRecording) return;

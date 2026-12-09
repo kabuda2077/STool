@@ -8,17 +8,19 @@ using STool.Core.Translation;
 
 namespace STool.App.ViewModels;
 
-public sealed partial class TranslationViewModel : ObservableObject
+public sealed partial class TranslationViewModel : ObservableObject, IDisposable
 {
     private readonly ConfigStore _configStore;
     private readonly TranslationService _translationService;
     private readonly Func<string, Task<bool>> _copyTextAction;
     private readonly Action _openAiSettingsAction;
+    private readonly Action<AppConfig> _configChangedHandler;
 
     private CancellationTokenSource? _activeCts;
     private string _lastTranslatedSource = string.Empty;
     private int _lastTranslatedEngine = -1;
     private string? _lastTranslatedLang;
+    private bool _disposed;
 
     public event Action<string, FeedbackTone>? FeedbackRequested;
     public event Action? CloseWindowRequested;
@@ -45,14 +47,16 @@ public sealed partial class TranslationViewModel : ObservableObject
         ];
 
         SyncDefaultsFromConfig(_configStore.Current);
-        _configStore.ConfigChanged += cfg => Dispatcher.UIThread.Post(() =>
+        _configChangedHandler = cfg => Dispatcher.UIThread.Post(() =>
         {
+            if (_disposed) return;
             // Keep default selections updated only if user has not typed yet.
             if (string.IsNullOrWhiteSpace(SourceText) && string.IsNullOrWhiteSpace(TargetText))
             {
                 SyncDefaultsFromConfig(cfg);
             }
         });
+        _configStore.ConfigChanged += _configChangedHandler;
     }
 
     public IReadOnlyList<string> EngineOptions { get; }
@@ -89,14 +93,13 @@ public sealed partial class TranslationViewModel : ObservableObject
     public void LoadSourceAndTranslate(string text)
     {
         SourceText = text;
-        _ = TranslateOrStopAsync();
+        _ = StartTranslationAsync();
     }
 
     public void CancelActiveTranslation()
     {
-        _activeCts?.Cancel();
-        _activeCts?.Dispose();
-        _activeCts = null;
+        // Only signal cancel here; StartTranslationAsync's finally owns disposing the CTS so awaited tokens never throw ObjectDisposedException.
+        try { _activeCts?.Cancel(); } catch { }
     }
 
     partial void OnSourceTextChanged(string value)
@@ -163,6 +166,11 @@ public sealed partial class TranslationViewModel : ObservableObject
             return;
         }
 
+        await StartTranslationAsync();
+    }
+
+    private async Task StartTranslationAsync()
+    {
         var input = SourceText.Trim();
         if (string.IsNullOrEmpty(input))
         {
@@ -239,16 +247,16 @@ public sealed partial class TranslationViewModel : ObservableObject
         }
         finally
         {
-            IsTranslating = false;
-            IsBingLoading = false;
-            IsAiStreaming = false;
-            if (_activeCts == cts)
+            if (ReferenceEquals(_activeCts, cts))
             {
-                _activeCts.Dispose();
+                IsTranslating = false;
+                IsBingLoading = false;
+                IsAiStreaming = false;
                 _activeCts = null;
+                UpdateStaleState();
             }
 
-            UpdateStaleState();
+            cts.Dispose();
         }
     }
 
@@ -295,5 +303,13 @@ public sealed partial class TranslationViewModel : ObservableObject
     private void CheckConnection() => _openAiSettingsAction();
 
     [RelayCommand]
-    private async Task RetryAsync() => await TranslateOrStopAsync();
+    private async Task RetryAsync() => await StartTranslationAsync();
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        _configStore.ConfigChanged -= _configChangedHandler;
+        CancelActiveTranslation();
+    }
 }

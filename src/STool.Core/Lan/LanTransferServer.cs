@@ -21,9 +21,11 @@ namespace STool.Core.Lan;
 /// - Non-2xx (499) on cancellation, Host/Origin/CSRF &amp; IP-bound session checks, path traversal &amp; symlink guards.
 /// - Auto-stop after background active transfers finish.
 /// </summary>
-public sealed class LanTransferServer : IAsyncDisposable
+public sealed class LanTransferServer : IDisposable, IAsyncDisposable
 {
     private const int MaxHistoryCount = 100;
+    private const int MaxSseClients = 16;
+    private const int MaxPairJsonBytes = 16 * 1024;
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase
@@ -71,6 +73,8 @@ public sealed class LanTransferServer : IAsyncDisposable
     private readonly DiagnosticLogger _logger;
     private readonly LanSecurityManager _security;
     private readonly object _stateLock = new();
+    private readonly object _fileCommitLock = new();
+    private readonly SemaphoreSlim _lifecycleLock = new(1, 1);
 
     private readonly List<TransferRecord> _transfers = [];
     private readonly ConcurrentDictionary<Guid, Channel<string>> _sseClients = new();
@@ -81,6 +85,7 @@ public sealed class LanTransferServer : IAsyncDisposable
     private bool _startFailed;
     private string? _startError;
     private bool _stopWhenActiveComplete;
+    private volatile bool _disposed;
 
     public event Action<LanServerStateSnapshot>? StateChanged;
     public event Action? BackgroundTransfersFinishedAndStopped;
@@ -125,112 +130,169 @@ public sealed class LanTransferServer : IAsyncDisposable
 
     public async Task<bool> StartAsync(int? overridePort = null, CancellationToken cancellationToken = default)
     {
-        if (_app is not null)
-        {
-            _stopWhenActiveComplete = false;
-            BroadcastState();
-            return true;
-        }
+        if (_disposed) return false;
 
-        _stopWhenActiveComplete = false;
-        _boundIp = LanNetworkHelper.GetBestLanIpv4Address();
-        _port = overridePort ?? _configStore.Current.Lan.PreferredPort;
-        if (_port is < 1024 or > 65535) _port = 17654;
-
+        await _lifecycleLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            var builder = WebApplication.CreateSlimBuilder();
-            builder.Logging.ClearProviders();
-            builder.WebHost.UseKestrel(k =>
+            if (_disposed) return false;
+
+            if (_app is not null)
             {
-                k.Limits.MaxRequestBodySize = null;
-                k.Listen(IPAddress.Any, _port);
-            });
+                lock (_stateLock) _stopWhenActiveComplete = false;
+                BroadcastState();
+                return true;
+            }
 
-            var app = builder.Build();
-            MapRoutes(app);
+            lock (_stateLock) _stopWhenActiveComplete = false;
+            _boundIp = LanNetworkHelper.GetBestLanIpv4Address();
+            _port = overridePort ?? _configStore.Current.Lan.PreferredPort;
+            if (_port is < 1024 or > 65535) _port = 17654;
 
-            await app.StartAsync(cancellationToken);
-            _app = app;
-            _startFailed = false;
-            _startError = null;
-            BroadcastState();
-            return true;
+            WebApplication? app = null;
+            try
+            {
+                var builder = WebApplication.CreateSlimBuilder();
+                builder.Logging.ClearProviders();
+                builder.WebHost.UseKestrel(k =>
+                {
+                    k.Limits.MaxRequestBodySize = null;
+                    k.Listen(IPAddress.Any, _port);
+                });
+
+                app = builder.Build();
+                MapRoutes(app);
+
+                await app.StartAsync(cancellationToken).ConfigureAwait(false);
+                lock (_stateLock)
+                {
+                    _app = app;
+                    _startFailed = false;
+                    _startError = null;
+                }
+
+                BroadcastState();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                if (app is not null)
+                {
+                    try { await app.DisposeAsync().ConfigureAwait(false); } catch { }
+                }
+
+                _logger.Error("LanServer", $"Failed to start Kestrel on port {_port}", ex);
+                lock (_stateLock)
+                {
+                    _startFailed = true;
+                    _startError = ex is IOException || ex.InnerException is System.Net.Sockets.SocketException
+                        ? $"端口 {_port} 已被占用"
+                        : $"服务启动失败（端口 {_port}）";
+                }
+
+                BroadcastState();
+                return false;
+            }
         }
-        catch (Exception ex)
+        finally
         {
-            _logger.Error("LanServer", $"Failed to start Kestrel on port {_port}", ex);
-            _startFailed = true;
-            _startError = $"端口 {_port} 已被占用";
-            BroadcastState();
-            return false;
+            _lifecycleLock.Release();
         }
     }
 
     public async Task<bool> RetryWithAvailablePortAsync(CancellationToken cancellationToken = default)
     {
-        await StopAsync();
+        await StopAsync().ConfigureAwait(false);
         var nextPort = LanNetworkHelper.FindAvailablePort(_port + 1);
-        var cfg = _configStore.Current;
-        cfg.Lan.PreferredPort = nextPort;
-        _configStore.Save(cfg);
-        return await StartAsync(nextPort, cancellationToken);
+        _configStore.Update(cfg => cfg.Lan.PreferredPort = nextPort);
+        return await StartAsync(nextPort, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task StopAsync()
     {
-        _stopWhenActiveComplete = false;
-        WebApplication? appToStop;
-
-        lock (_stateLock)
+        await _lifecycleLock.WaitAsync().ConfigureAwait(false);
+        try
         {
-            appToStop = _app;
-            _app = null;
+            WebApplication? appToStop;
 
-            foreach (var t in _transfers)
+            lock (_stateLock)
             {
-                if (t.Status == LanTransferStatus.Active)
+                _stopWhenActiveComplete = false;
+                appToStop = _app;
+                _app = null;
+
+                foreach (var t in _transfers)
                 {
-                    try { t.ActiveCts?.Cancel(); } catch { }
-                    t.Status = LanTransferStatus.Cancelled;
+                    CancelAndDisposeGraceLocked(t);
+                    if (t.Status == LanTransferStatus.Active)
+                    {
+                        try { t.ActiveCts?.Cancel(); } catch { }
+                        t.Status = LanTransferStatus.Cancelled;
+                        t.CompletedAtUtc = DateTimeOffset.UtcNow;
+                        t.BytesPerSecond = 0;
+                    }
+                }
+
+                TrimHistoryLocked();
+            }
+
+            foreach (var (_, ch) in _sseClients)
+            {
+                ch.Writer.TryComplete();
+            }
+            _sseClients.Clear();
+
+            if (appToStop is not null)
+            {
+                try
+                {
+                    using var stopCts = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+                    await appToStop.StopAsync(stopCts.Token).ConfigureAwait(false);
+                    await appToStop.DisposeAsync().ConfigureAwait(false);
+                }
+                catch
+                {
                 }
             }
-        }
 
-        foreach (var (_, ch) in _sseClients)
+            BroadcastState();
+        }
+        finally
         {
-            ch.Writer.TryComplete();
+            _lifecycleLock.Release();
         }
-        _sseClients.Clear();
-
-        if (appToStop is not null)
-        {
-            try
-            {
-                using var stopCts = new CancellationTokenSource(TimeSpan.FromSeconds(2));
-                await appToStop.StopAsync(stopCts.Token);
-                await appToStop.DisposeAsync();
-            }
-            catch
-            {
-            }
-        }
-
-        BroadcastState();
     }
 
     public void RequestStopWhenActiveTransfersComplete()
     {
-        if (!HasActiveTransfers)
+        bool shouldStopNow;
+        lock (_stateLock)
         {
-            _ = StopAsync();
-            return;
+            if (_transfers.Any(t => t.Status == LanTransferStatus.Active))
+            {
+                _stopWhenActiveComplete = true;
+                shouldStopNow = false;
+            }
+            else
+            {
+                _stopWhenActiveComplete = false;
+                shouldStopNow = true;
+            }
         }
 
-        _stopWhenActiveComplete = true;
+        if (shouldStopNow)
+        {
+            _ = StopSafelyAsync();
+        }
     }
 
-    public void CancelBackgroundAutoStop() => _stopWhenActiveComplete = false;
+    public void CancelBackgroundAutoStop()
+    {
+        lock (_stateLock)
+        {
+            _stopWhenActiveComplete = false;
+        }
+    }
 
     public string RefreshPairCode()
     {
@@ -308,8 +370,12 @@ public sealed class LanTransferServer : IAsyncDisposable
             }
             else if (rec.Status == LanTransferStatus.Active)
             {
+                CancelAndDisposeGraceLocked(rec);
                 rec.Status = LanTransferStatus.Cancelled;
+                rec.CompletedAtUtc = DateTimeOffset.UtcNow;
+                rec.BytesPerSecond = 0;
                 try { rec.ActiveCts?.Cancel(); } catch { }
+                TrimHistoryLocked();
             }
         }
 
@@ -389,12 +455,24 @@ public sealed class LanTransferServer : IAsyncDisposable
 
         app.MapPost("/api/pair/code", async (HttpContext ctx) =>
         {
-            var req = await JsonSerializer.DeserializeAsync<PairCodeRequest>(ctx.Request.Body, JsonOptions);
             var ip = LanSecurityManager.NormalizeIp(ctx.Connection.RemoteIpAddress);
+            if (_security.IsPairRateLimited(ip))
+            {
+                return Results.StatusCode(StatusCodes.Status429TooManyRequests);
+            }
+
+            var (parsed, req) = await TryReadBoundedJsonAsync<PairCodeRequest>(ctx, MaxPairJsonBytes);
+            if (!parsed)
+            {
+                return Results.BadRequest();
+            }
+
             var (ok, session, remToken) = _security.PairWithCode(req?.Code ?? string.Empty, ip, req?.Remember ?? false);
             if (!ok || session is null)
             {
-                return Results.Unauthorized();
+                return _security.IsPairRateLimited(ip)
+                    ? Results.StatusCode(StatusCodes.Status429TooManyRequests)
+                    : Results.Unauthorized();
             }
 
             LanSecurityManager.AppendSessionCookie(ctx.Response, session.SessionId);
@@ -409,12 +487,24 @@ public sealed class LanTransferServer : IAsyncDisposable
 
         app.MapPost("/api/pair/qr", async (HttpContext ctx) =>
         {
-            var req = await JsonSerializer.DeserializeAsync<PairQrRequest>(ctx.Request.Body, JsonOptions);
             var ip = LanSecurityManager.NormalizeIp(ctx.Connection.RemoteIpAddress);
+            if (_security.IsPairRateLimited(ip))
+            {
+                return Results.StatusCode(StatusCodes.Status429TooManyRequests);
+            }
+
+            var (parsed, req) = await TryReadBoundedJsonAsync<PairQrRequest>(ctx, MaxPairJsonBytes);
+            if (!parsed)
+            {
+                return Results.BadRequest();
+            }
+
             var (ok, session, remToken) = _security.PairWithQrToken(req?.Token ?? string.Empty, ip, req?.Remember ?? true);
             if (!ok || session is null)
             {
-                return Results.Unauthorized();
+                return _security.IsPairRateLimited(ip)
+                    ? Results.StatusCode(StatusCodes.Status429TooManyRequests)
+                    : Results.Unauthorized();
             }
 
             LanSecurityManager.AppendSessionCookie(ctx.Response, session.SessionId);
@@ -440,6 +530,12 @@ public sealed class LanTransferServer : IAsyncDisposable
             if (_security.ValidateOrRestoreSession(ctx, requireCsrf: false) is null)
             {
                 ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                return;
+            }
+
+            if (_sseClients.Count >= MaxSseClients)
+            {
+                ctx.Response.StatusCode = StatusCodes.Status429TooManyRequests;
                 return;
             }
 
@@ -473,8 +569,10 @@ public sealed class LanTransferServer : IAsyncDisposable
             }
             finally
             {
-                _sseClients.TryRemove(clientId, out _);
-                BroadcastState();
+                if (_sseClients.TryRemove(clientId, out _) && IsRunning)
+                {
+                    BroadcastState();
+                }
             }
         });
 
@@ -510,25 +608,37 @@ public sealed class LanTransferServer : IAsyncDisposable
 
             var relPath = ctx.Request.Query["path"].ToString();
             var receiveRoot = GetReceiveDirectory();
-            Directory.CreateDirectory(receiveRoot);
 
-            var safe = LanPathSecurity.ResolveSafeReceivePath(receiveRoot, relPath);
-            if (!safe.Ok || string.IsNullOrEmpty(safe.FullPath))
+            string finalPath;
+            string partPath;
+            var transferId = Guid.NewGuid().ToString("N")[..12];
+            try
             {
-                ctx.Response.StatusCode = StatusCodes.Status400BadRequest;
-                await ctx.Response.WriteAsync(safe.ErrorMessage ?? "Invalid file path");
+                Directory.CreateDirectory(receiveRoot);
+                var safe = LanPathSecurity.ResolveSafeReceivePath(receiveRoot, relPath);
+                if (!safe.Ok || string.IsNullOrEmpty(safe.FullPath))
+                {
+                    ctx.Response.StatusCode = StatusCodes.Status400BadRequest;
+                    await ctx.Response.WriteAsync(safe.ErrorMessage ?? "Invalid file path");
+                    return;
+                }
+
+                finalPath = safe.FullPath;
+                var dir = Path.GetDirectoryName(finalPath);
+                if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+                partPath = $"{finalPath}.{transferId}.stoolpart";
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("LanUpload", "Failed preparing receive directory", ex);
+                ctx.Response.StatusCode = StatusCodes.Status500InternalServerError;
                 return;
             }
-
-            var finalPath = safe.FullPath;
-            var dir = Path.GetDirectoryName(finalPath);
-            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-            var partPath = finalPath + ".stoolpart";
 
             var totalBytes = ctx.Request.ContentLength ?? 0;
             var rec = new TransferRecord
             {
-                Id = Guid.NewGuid().ToString("N")[..12],
+                Id = transferId,
                 Direction = LanTransferDirection.Receive,
                 Status = LanTransferStatus.Active,
                 DisplayName = Path.GetFileName(finalPath),
@@ -548,7 +658,7 @@ public sealed class LanTransferServer : IAsyncDisposable
             try
             {
                 var buffer = new byte[128 * 1024];
-                await using (var fs = new FileStream(partPath, FileMode.Create, FileAccess.Write, FileShare.None, 128 * 1024, useAsync: true))
+                await using (var fs = new FileStream(partPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 128 * 1024, useAsync: true))
                 {
                     int read;
                     while ((read = await ctx.Request.Body.ReadAsync(buffer, rec.ActiveCts.Token)) > 0)
@@ -559,10 +669,11 @@ public sealed class LanTransferServer : IAsyncDisposable
                     await fs.FlushAsync(rec.ActiveCts.Token);
                 }
 
-                File.Move(partPath, finalPath, overwrite: true);
+                var committedPath = CommitUploadedFileAtomically(partPath, finalPath);
 
                 lock (_stateLock)
                 {
+                    rec.SavedPath = committedPath;
                     rec.TotalBytes = Math.Max(rec.TotalBytes, rec.TransferredBytes);
                     rec.Status = LanTransferStatus.Completed;
                     rec.CompletedAtUtc = DateTimeOffset.UtcNow;
@@ -571,7 +682,7 @@ public sealed class LanTransferServer : IAsyncDisposable
                 }
 
                 ctx.Response.StatusCode = StatusCodes.Status200OK;
-                await ctx.Response.WriteAsJsonAsync(new { saved = Path.GetFileName(finalPath) });
+                await ctx.Response.WriteAsJsonAsync(new { saved = Path.GetFileName(committedPath) });
             }
             catch (OperationCanceledException)
             {
@@ -581,6 +692,7 @@ public sealed class LanTransferServer : IAsyncDisposable
                     rec.Status = LanTransferStatus.Cancelled;
                     rec.CompletedAtUtc = DateTimeOffset.UtcNow;
                     rec.BytesPerSecond = 0;
+                    TrimHistoryLocked();
                 }
 
                 // ARCHITECTURE.md §2.1: Return non-2xx (499) on cancel.
@@ -596,14 +708,18 @@ public sealed class LanTransferServer : IAsyncDisposable
                     rec.ErrorMessage = ex.Message;
                     rec.CompletedAtUtc = DateTimeOffset.UtcNow;
                     rec.BytesPerSecond = 0;
+                    TrimHistoryLocked();
                 }
 
                 if (!ctx.Response.HasStarted) ctx.Response.StatusCode = StatusCodes.Status500InternalServerError;
             }
             finally
             {
-                rec.ActiveCts?.Dispose();
-                rec.ActiveCts = null;
+                lock (_stateLock)
+                {
+                    rec.ActiveCts?.Dispose();
+                    rec.ActiveCts = null;
+                }
                 BroadcastState();
                 CheckBackgroundAutoStop();
             }
@@ -650,9 +766,7 @@ public sealed class LanTransferServer : IAsyncDisposable
         CancellationTokenSource linkedCts;
         lock (_stateLock)
         {
-            rec.GraceCts?.Cancel();
-            rec.GraceCts?.Dispose();
-            rec.GraceCts = null;
+            CancelAndDisposeGraceLocked(rec);
 
             if (rec.Status == LanTransferStatus.Waiting)
             {
@@ -669,6 +783,7 @@ public sealed class LanTransferServer : IAsyncDisposable
 
         BroadcastState();
 
+        var downloadSucceeded = false;
         try
         {
             if (isZipBundle)
@@ -733,18 +848,44 @@ public sealed class LanTransferServer : IAsyncDisposable
                 _ = isPartial;
             }
 
-            SchedulePostDownloadGraceCompletion(rec, singleEntryIndex.HasValue);
+            downloadSucceeded = true;
         }
         catch (OperationCanceledException)
         {
             if (!ctx.Response.HasStarted) ctx.Response.StatusCode = 499;
             lock (_stateLock)
             {
-                if (rec.Status == LanTransferStatus.Active && rec.ActiveCts?.IsCancellationRequested == true)
+                if (rec.Status == LanTransferStatus.Active)
                 {
-                    rec.Status = LanTransferStatus.Cancelled;
+                    if (rec.ActiveCts?.IsCancellationRequested == true)
+                    {
+                        rec.Status = LanTransferStatus.Cancelled;
+                        rec.CompletedAtUtc = DateTimeOffset.UtcNow;
+                        rec.BytesPerSecond = 0;
+                        TrimHistoryLocked();
+                    }
+                    else if (rec.ActiveRangeRequests <= 1)
+                    {
+                        // Client aborted/disconnected mid-download: revert to Waiting so user can retry and auto-stop isn't stuck.
+                        rec.Status = LanTransferStatus.Waiting;
+                        rec.BytesPerSecond = 0;
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.Error("LanDownload", $"Failed streaming transfer {id}", ex);
+            if (!ctx.Response.HasStarted) ctx.Response.StatusCode = StatusCodes.Status500InternalServerError;
+            lock (_stateLock)
+            {
+                if (rec.Status == LanTransferStatus.Active && rec.ActiveRangeRequests <= 1)
+                {
+                    rec.Status = LanTransferStatus.Failed;
+                    rec.ErrorMessage = ex.Message;
                     rec.CompletedAtUtc = DateTimeOffset.UtcNow;
                     rec.BytesPerSecond = 0;
+                    TrimHistoryLocked();
                 }
             }
         }
@@ -754,7 +895,18 @@ public sealed class LanTransferServer : IAsyncDisposable
             lock (_stateLock)
             {
                 rec.ActiveRangeRequests = Math.Max(0, rec.ActiveRangeRequests - 1);
+                if (rec.ActiveRangeRequests == 0 && rec.Status is LanTransferStatus.Cancelled or LanTransferStatus.Failed)
+                {
+                    rec.ActiveCts?.Dispose();
+                    rec.ActiveCts = null;
+                }
             }
+
+            if (downloadSucceeded)
+            {
+                SchedulePostDownloadGraceCompletion(rec, singleEntryIndex.HasValue);
+            }
+
             BroadcastState();
             CheckBackgroundAutoStop();
         }
@@ -767,7 +919,7 @@ public sealed class LanTransferServer : IAsyncDisposable
         {
             lock (_stateLock)
             {
-                if (rec.ActiveRangeRequests <= 1 && rec.Status == LanTransferStatus.Active)
+                if (rec.ActiveRangeRequests == 0 && rec.Status == LanTransferStatus.Active)
                 {
                     rec.Status = LanTransferStatus.Waiting;
                     rec.BytesPerSecond = 0;
@@ -778,18 +930,19 @@ public sealed class LanTransferServer : IAsyncDisposable
 
         // Short grace period (1500ms) so multi-range mobile download managers can open follow-up Range chunks.
         var graceCts = new CancellationTokenSource();
+        CancellationToken graceToken;
         lock (_stateLock)
         {
-            rec.GraceCts?.Cancel();
-            rec.GraceCts?.Dispose();
+            CancelAndDisposeGraceLocked(rec);
             rec.GraceCts = graceCts;
+            graceToken = graceCts.Token;
         }
 
         _ = Task.Run(async () =>
         {
             try
             {
-                await Task.Delay(1500, graceCts.Token);
+                await Task.Delay(1500, graceToken).ConfigureAwait(false);
                 var completed = false;
                 lock (_stateLock)
                 {
@@ -814,6 +967,24 @@ public sealed class LanTransferServer : IAsyncDisposable
             }
             catch (OperationCanceledException)
             {
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("LanServer", "Post-download grace completion failed", ex);
+            }
+            finally
+            {
+                lock (_stateLock)
+                {
+                    if (ReferenceEquals(rec.GraceCts, graceCts))
+                    {
+                        rec.GraceCts = null;
+                    }
+                }
+                graceCts.Dispose();
             }
         });
     }
@@ -857,15 +1028,111 @@ public sealed class LanTransferServer : IAsyncDisposable
 
     private void CheckBackgroundAutoStop()
     {
-        if (!_stopWhenActiveComplete) return;
-        if (HasActiveTransfers) return;
+        lock (_stateLock)
+        {
+            if (!_stopWhenActiveComplete) return;
+            if (_transfers.Any(t => t.Status == LanTransferStatus.Active)) return;
+            _stopWhenActiveComplete = false;
+        }
 
-        _stopWhenActiveComplete = false;
         _ = Task.Run(async () =>
         {
-            await StopAsync();
-            BackgroundTransfersFinishedAndStopped?.Invoke();
+            try
+            {
+                await StopAsync().ConfigureAwait(false);
+                BackgroundTransfersFinishedAndStopped?.Invoke();
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("LanServer", "Background auto-stop failed", ex);
+            }
         });
+    }
+
+    private async Task StopSafelyAsync()
+    {
+        try
+        {
+            await StopAsync().ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            _logger.Error("LanServer", "Failed stopping LAN server", ex);
+        }
+    }
+
+    private static void CancelAndDisposeGraceLocked(TransferRecord rec)
+    {
+        var old = rec.GraceCts;
+        rec.GraceCts = null;
+        if (old is not null)
+        {
+            try { old.Cancel(); } catch { }
+        }
+    }
+
+    private string CommitUploadedFileAtomically(string partPath, string desiredPath)
+    {
+        lock (_fileCommitLock)
+        {
+            var dir = Path.GetDirectoryName(desiredPath) ?? string.Empty;
+            var stem = Path.GetFileNameWithoutExtension(desiredPath);
+            var ext = Path.GetExtension(desiredPath);
+
+            for (var attempt = 0; attempt < 10_000; attempt++)
+            {
+                var candidate = attempt == 0
+                    ? desiredPath
+                    : Path.Combine(dir, $"{stem} ({attempt}){ext}");
+
+                if (File.Exists(candidate)) continue;
+
+                try
+                {
+                    File.Move(partPath, candidate, overwrite: false);
+                    return candidate;
+                }
+                catch (IOException) when (File.Exists(candidate))
+                {
+                    // Another concurrent upload claimed this path; retry next suffix.
+                }
+            }
+
+            var fallback = Path.Combine(dir, $"{stem}_{Guid.NewGuid():N}{ext}");
+            File.Move(partPath, fallback, overwrite: false);
+            return fallback;
+        }
+    }
+
+    private static async Task<(bool Ok, T? Value)> TryReadBoundedJsonAsync<T>(HttpContext ctx, int maxBytes)
+    {
+        if (ctx.Request.ContentLength is > 0 && ctx.Request.ContentLength.Value > maxBytes)
+        {
+            return (false, default);
+        }
+
+        using var ms = new MemoryStream();
+        var buf = new byte[4096];
+        var total = 0;
+        int read;
+        while ((read = await ctx.Request.Body.ReadAsync(buf, ctx.RequestAborted)) > 0)
+        {
+            total += read;
+            if (total > maxBytes) return (false, default);
+            ms.Write(buf, 0, read);
+        }
+
+        if (total == 0) return (false, default);
+        ms.Position = 0;
+        try
+        {
+            var value = await JsonSerializer.DeserializeAsync<T>(ms, JsonOptions, ctx.RequestAborted);
+            return (value is not null, value);
+        }
+        catch (JsonException)
+        {
+            return (false, default);
+        }
     }
 
     private void BroadcastState()
@@ -926,9 +1193,27 @@ public sealed class LanTransferServer : IAsyncDisposable
         try { if (File.Exists(path)) File.Delete(path); } catch { }
     }
 
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+
+        try
+        {
+            // Run on thread pool so sync DI disposal on UI thread can never deadlock.
+            Task.Run(StopAsync).Wait(TimeSpan.FromSeconds(3));
+        }
+        catch
+        {
+        }
+    }
+
     public async ValueTask DisposeAsync()
     {
-        await StopAsync();
+        if (_disposed) return;
+        _disposed = true;
+
+        await StopAsync().ConfigureAwait(false);
     }
 
     private sealed record PairCodeRequest(string Code, bool Remember);

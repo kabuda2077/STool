@@ -145,10 +145,14 @@ public sealed partial class AiConnectionItemViewModel : ObservableObject
         IsDirty || _keyWasMissingOnLoad ? WarningBrush :
         IsTested ? SuccessBrush : MutedBrush;
 
+    private static readonly IBrush WarningSoftBrush = new SolidColorBrush(Color.Parse("#FFFBEB"));
+    private static readonly IBrush SuccessSoftBrush = new SolidColorBrush(Color.Parse("#ECFDF3"));
+    private static readonly IBrush NeutralSoftBrush = new SolidColorBrush(Color.Parse("#EFEFF3"));
+
     public IBrush BadgeBackground =>
-        IsDirty || _keyWasMissingOnLoad ? new SolidColorBrush(Color.Parse("#FFFBEB")) :
-        IsTested ? new SolidColorBrush(Color.Parse("#ECFDF3")) :
-        new SolidColorBrush(Color.Parse("#EFEFF3"));
+        IsDirty || _keyWasMissingOnLoad ? WarningSoftBrush :
+        IsTested ? SuccessSoftBrush :
+        NeutralSoftBrush;
 
     public IBrush BadgeForeground =>
         IsDirty || _keyWasMissingOnLoad ? WarningBrush :

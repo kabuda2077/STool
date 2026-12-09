@@ -36,11 +36,19 @@ public partial class ImageQuickLookWindow : Window
 
         MetaText.Text = $"{width} × {height} · {ClipboardItemViewModel.FormatBytes(byteSize)}";
 
-        if (File.Exists(imagePath))
+        try
         {
-            using var fs = File.OpenRead(imagePath);
-            _bitmap = new Bitmap(fs);
-            PreviewImage.Source = _bitmap;
+            if (File.Exists(imagePath))
+            {
+                using var fs = File.OpenRead(imagePath);
+                _bitmap = new Bitmap(fs);
+                PreviewImage.Source = _bitmap;
+            }
+        }
+        catch
+        {
+            _bitmap?.Dispose();
+            _bitmap = null;
         }
 
         KeyDown += OnQuickLookKeyDown;
@@ -63,7 +71,12 @@ public partial class ImageQuickLookWindow : Window
                 Close();
             }
         };
-        Closed += (_, _) => _bitmap?.Dispose();
+        Closed += (_, _) =>
+        {
+            PreviewImage.Source = null;
+            _bitmap?.Dispose();
+            _bitmap = null;
+        };
     }
 
     private void OnQuickLookKeyDown(object? sender, KeyEventArgs e)
@@ -77,9 +90,15 @@ public partial class ImageQuickLookWindow : Window
 
     private async void OnCopyClick(object? sender, RoutedEventArgs e)
     {
-        if (_copyAction is not null)
+        try
         {
-            await _copyAction();
+            if (_copyAction is not null)
+            {
+                await _copyAction();
+            }
+        }
+        catch
+        {
         }
 
         Close();
@@ -109,6 +128,9 @@ public partial class ImageQuickLookWindow : Window
                 await using var dst = await file.OpenWriteAsync();
                 await src.CopyToAsync(dst);
             }
+        }
+        catch
+        {
         }
         finally
         {

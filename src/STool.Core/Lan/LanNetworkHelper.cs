@@ -17,13 +17,31 @@ public static class LanNetworkHelper
     {
         var candidates = new List<(IPAddress Ip, int Score)>();
 
-        foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
+        NetworkInterface[] interfaces;
+        try
+        {
+            interfaces = NetworkInterface.GetAllNetworkInterfaces();
+        }
+        catch
+        {
+            return "127.0.0.1";
+        }
+
+        foreach (var ni in interfaces)
         {
             if (ni.OperationalStatus != OperationalStatus.Up) continue;
             if (ni.NetworkInterfaceType is NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel) continue;
             if (IsVirtualAdapter(ni.Name, ni.Description)) continue;
 
-            var props = ni.GetIPProperties();
+            IPInterfaceProperties props;
+            try
+            {
+                props = ni.GetIPProperties();
+            }
+            catch
+            {
+                continue;
+            }
             var hasGateway = props.GatewayAddresses.Any(g =>
                 g.Address.AddressFamily == AddressFamily.InterNetwork &&
                 !IPAddress.Any.Equals(g.Address));

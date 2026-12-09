@@ -24,7 +24,13 @@ public sealed class BingTranslationClient : IDisposable
     {
         _logger = logger;
         _ownsHttp = httpClient is null;
-        _http = httpClient ?? new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+        _http = httpClient ?? new HttpClient(new SocketsHttpHandler
+        {
+            PooledConnectionLifetime = TimeSpan.FromMinutes(10)
+        })
+        {
+            Timeout = TimeSpan.FromSeconds(20)
+        };
     }
 
     public async Task<string> TranslateAsync(
@@ -76,37 +82,75 @@ public sealed class BingTranslationClient : IDisposable
                 Encoding.UTF8,
                 "application/json");
 
-            using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-            var body = await response.Content.ReadAsStringAsync(cancellationToken);
-
-            if (LooksLikeHtmlOrCaptcha(body, response.Content.Headers.ContentType?.MediaType))
+            HttpResponseMessage response;
+            string body;
+            try
             {
-                _logger.Warn("BingTranslate", "Received HTML/captcha page from Bing endpoint.");
-                throw new TranslationException(
-                    TranslationErrorKind.NetworkOrService,
-                    "Bing 翻译受限，请重试或切换 AI");
+                response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (TaskCanceledException ex)
+            {
+                if (attempt < 2)
+                {
+                    await Task.Delay(350 * (attempt + 1), cancellationToken);
+                    continue;
+                }
+
+                throw new TranslationException(TranslationErrorKind.NetworkOrService, "Bing 翻译请求超时，请重试", ex);
+            }
+            catch (HttpRequestException ex)
+            {
+                throw new TranslationException(TranslationErrorKind.NetworkOrService, "无法连接 Bing 翻译，请检查网络", ex);
             }
 
-            if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden && attempt == 0)
+            using (response)
             {
-                token = await GetAuthTokenAsync(forceRefresh: true, cancellationToken);
-                continue;
-            }
+                try
+                {
+                    body = await response.Content.ReadAsStringAsync(cancellationToken);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception ex) when (ex is TaskCanceledException or HttpRequestException or IOException)
+                {
+                    throw new TranslationException(TranslationErrorKind.NetworkOrService, "Bing 翻译响应中断，请重试", ex);
+                }
 
-            if ((response.StatusCode == HttpStatusCode.TooManyRequests || (int)response.StatusCode >= 500) && attempt < 2)
-            {
-                await Task.Delay(350 * (attempt + 1), cancellationToken);
-                continue;
-            }
+                if (LooksLikeHtmlOrCaptcha(body, response.Content.Headers.ContentType?.MediaType))
+                {
+                    _logger.Warn("BingTranslate", "Received HTML/captcha page from Bing endpoint.");
+                    throw new TranslationException(
+                        TranslationErrorKind.NetworkOrService,
+                        "Bing 翻译受限，请重试或切换 AI");
+                }
 
-            if (!response.IsSuccessStatusCode)
-            {
-                throw new TranslationException(
-                    TranslationErrorKind.NetworkOrService,
-                    $"Bing 翻译请求失败（HTTP {(int)response.StatusCode}）");
-            }
+                if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden && attempt == 0)
+                {
+                    token = await GetAuthTokenAsync(forceRefresh: true, cancellationToken);
+                    continue;
+                }
 
-            return ParseBingResponse(body);
+                if ((response.StatusCode == HttpStatusCode.TooManyRequests || (int)response.StatusCode >= 500) && attempt < 2)
+                {
+                    await Task.Delay(350 * (attempt + 1), cancellationToken);
+                    continue;
+                }
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    throw new TranslationException(
+                        TranslationErrorKind.NetworkOrService,
+                        $"Bing 翻译请求失败（HTTP {(int)response.StatusCode}）");
+                }
+
+                return ParseBingResponse(body);
+            }
         }
 
         throw new TranslationException(TranslationErrorKind.NetworkOrService, "Bing 翻译重试失败，请稍后再试");
@@ -114,11 +158,6 @@ public sealed class BingTranslationClient : IDisposable
 
     private async Task<string> GetAuthTokenAsync(bool forceRefresh, CancellationToken cancellationToken)
     {
-        if (!forceRefresh && !string.IsNullOrEmpty(_cachedToken) && DateTimeOffset.UtcNow < _tokenExpiresAt)
-        {
-            return _cachedToken;
-        }
-
         await _tokenLock.WaitAsync(cancellationToken);
         try
         {
@@ -129,19 +168,38 @@ public sealed class BingTranslationClient : IDisposable
 
             using var req = new HttpRequestMessage(HttpMethod.Get, AuthUrl);
             req.Headers.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36");
-            using var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-            var tokenText = (await resp.Content.ReadAsStringAsync(cancellationToken)).Trim();
-
-            if (!resp.IsSuccessStatusCode || string.IsNullOrWhiteSpace(tokenText) || LooksLikeHtmlOrCaptcha(tokenText, resp.Content.Headers.ContentType?.MediaType))
+            HttpResponseMessage resp;
+            try
+            {
+                resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex) when (ex is TaskCanceledException or HttpRequestException)
             {
                 throw new TranslationException(
                     TranslationErrorKind.NetworkOrService,
-                    "无法连接 Bing 翻译，请检查网络");
+                    "无法连接 Bing 翻译，请检查网络",
+                    ex);
             }
 
-            _cachedToken = tokenText;
-            _tokenExpiresAt = DateTimeOffset.UtcNow.AddMinutes(8);
-            return tokenText;
+            using (resp)
+            {
+                var tokenText = (await resp.Content.ReadAsStringAsync(cancellationToken)).Trim();
+
+                if (!resp.IsSuccessStatusCode || string.IsNullOrWhiteSpace(tokenText) || LooksLikeHtmlOrCaptcha(tokenText, resp.Content.Headers.ContentType?.MediaType))
+                {
+                    throw new TranslationException(
+                        TranslationErrorKind.NetworkOrService,
+                        "无法连接 Bing 翻译，请检查网络");
+                }
+
+                _cachedToken = tokenText;
+                _tokenExpiresAt = DateTimeOffset.UtcNow.AddMinutes(8);
+                return tokenText;
+            }
         }
         finally
         {
@@ -181,7 +239,12 @@ public sealed class BingTranslationClient : IDisposable
                 throw new TranslationException(TranslationErrorKind.NetworkOrService, "Bing 翻译响应异常");
             }
 
-            return translations[0].GetProperty("text").GetString() ?? string.Empty;
+            if (!translations[0].TryGetProperty("text", out var textProp) || textProp.ValueKind != JsonValueKind.String)
+            {
+                throw new TranslationException(TranslationErrorKind.NetworkOrService, "Bing 翻译响应异常");
+            }
+
+            return textProp.GetString() ?? string.Empty;
         }
         catch (JsonException)
         {

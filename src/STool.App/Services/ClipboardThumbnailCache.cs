@@ -45,10 +45,10 @@ public sealed class ClipboardThumbnailCache : IDisposable
 
     public async Task<Bitmap?> GetOrLoadAsync(string path, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(path) || _disposed) return null;
+        if (string.IsNullOrWhiteSpace(path) || _disposed || cancellationToken.IsCancellationRequested) return null;
         if (TryGet(path, out var cached)) return cached;
 
-        var task = _inFlight.GetOrAdd(path, LoadCoreAsync);
+        var task = _inFlight.GetOrAdd(path, p => LoadCoreAsync(p, cancellationToken));
         try
         {
             return await task.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -74,41 +74,48 @@ public sealed class ClipboardThumbnailCache : IDisposable
 
     public void PruneMissingFiles()
     {
-        List<string>? missing = null;
+        List<string> snapshot;
         lock (_lruLock)
         {
-            foreach (var path in _map.Keys)
-            {
-                if (!File.Exists(path))
-                {
-                    missing ??= [];
-                    missing.Add(path);
-                }
-            }
+            if (_disposed || _map.Count == 0) return;
+            snapshot = [.. _map.Keys];
+        }
 
-            if (missing is not null)
+        List<string>? missing = null;
+        foreach (var path in snapshot)
+        {
+            if (!File.Exists(path))
             {
-                foreach (var path in missing)
+                missing ??= [];
+                missing.Add(path);
+            }
+        }
+
+        if (missing is null) return;
+
+        lock (_lruLock)
+        {
+            if (_disposed) return;
+            foreach (var path in missing)
+            {
+                if (_map.Remove(path, out var node))
                 {
-                    if (_map.Remove(path, out var node))
-                    {
-                        _lru.Remove(node);
-                    }
+                    _lru.Remove(node);
                 }
             }
         }
     }
 
-    private async Task<Bitmap?> LoadCoreAsync(string path)
+    private async Task<Bitmap?> LoadCoreAsync(string path, CancellationToken cancellationToken)
     {
         var acquired = false;
         try
         {
-            await _decodeGate.WaitAsync().ConfigureAwait(false);
+            await _decodeGate.WaitAsync(cancellationToken).ConfigureAwait(false);
             acquired = true;
-            if (_disposed || !File.Exists(path)) return null;
+            if (_disposed || cancellationToken.IsCancellationRequested || !File.Exists(path)) return null;
 
-            var bmp = await Task.Run(() => DecodeThumbnail(path)).ConfigureAwait(false);
+            var bmp = await Task.Run(() => DecodeThumbnail(path), cancellationToken).ConfigureAwait(false);
             if (bmp is null) return null;
 
             lock (_lruLock)

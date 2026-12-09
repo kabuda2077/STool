@@ -97,6 +97,12 @@ public sealed class InlineConfirmButton : Button
         }
     }
 
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        Reset();
+    }
+
     public void Reset()
     {
         _resetTimer.Stop();

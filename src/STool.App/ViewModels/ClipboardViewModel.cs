@@ -16,7 +16,10 @@ public sealed partial class ClipboardViewModel : ObservableObject, IDisposable
     private readonly WindowsClipboardService _clipboardService;
     private readonly ConfigStore _configStore;
     private readonly ClipboardThumbnailCache _thumbnailCache;
+    private readonly Action<AppConfig> _configChangedHandler;
+    private readonly DispatcherTimer _searchDebounceTimer;
     private CancellationTokenSource? _refreshCts;
+    private bool _disposed;
 
     public event Action<string, FeedbackTone>? FeedbackRequested;
     public event Action? CloseWindowRequested;
@@ -36,12 +39,22 @@ public sealed partial class ClipboardViewModel : ObservableObject, IDisposable
         FilterTabs = ["全部", "文本", "图片", "文件", "收藏"];
         _isRecordingPaused = !_configStore.Current.Clipboard.Enabled;
 
-        _configStore.ConfigChanged += cfg => Dispatcher.UIThread.Post(() =>
+        _searchDebounceTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) };
+        _searchDebounceTimer.Tick += (_, _) =>
         {
-            IsRecordingPaused = !cfg.Clipboard.Enabled;
-        });
+            _searchDebounceTimer.Stop();
+            if (!_disposed) RefreshList();
+        };
 
-        RefreshList();
+        _configChangedHandler = cfg => Dispatcher.UIThread.Post(() =>
+        {
+            if (!_disposed)
+            {
+                IsRecordingPaused = !cfg.Clipboard.Enabled;
+            }
+        });
+        _configStore.ConfigChanged += _configChangedHandler;
+        // Defer initial SQLite query & thumbnail decoding until ClipboardWindow is actually opened.
     }
 
     public IReadOnlyList<string> FilterTabs { get; }
@@ -83,7 +96,15 @@ public sealed partial class ClipboardViewModel : ObservableObject, IDisposable
     partial void OnSearchTextChanged(string value)
     {
         OnPropertyChanged(nameof(HasSearchText));
-        RefreshList();
+        if (string.IsNullOrEmpty(value))
+        {
+            _searchDebounceTimer.Stop();
+            RefreshList();
+            return;
+        }
+
+        _searchDebounceTimer.Stop();
+        _searchDebounceTimer.Start();
     }
 
     partial void OnIsRecordingPausedChanged(bool value) => OnPropertyChanged(nameof(PauseToggleText));
@@ -130,21 +151,28 @@ public sealed partial class ClipboardViewModel : ObservableObject, IDisposable
     public async Task CopyItemAsync(ClipboardItemViewModel item, bool closeAfterCopy)
     {
         var ok = false;
-        switch (item.Kind)
+        try
         {
-            case ClipboardItemKind.Text:
-                ok = await _clipboardService.WriteTextAsync(item.Record.TextContent);
-                break;
-            case ClipboardItemKind.Image:
-                if (!string.IsNullOrEmpty(item.FullImagePath) && File.Exists(item.FullImagePath))
-                {
-                    var bytes = await File.ReadAllBytesAsync(item.FullImagePath);
-                    ok = await _clipboardService.WriteImagePngAsync(bytes);
-                }
-                break;
-            case ClipboardItemKind.Files:
-                ok = await _clipboardService.WriteFilesAsync(item.Record.FilePaths);
-                break;
+            switch (item.Kind)
+            {
+                case ClipboardItemKind.Text:
+                    ok = await _clipboardService.WriteTextAsync(item.Record.TextContent);
+                    break;
+                case ClipboardItemKind.Image:
+                    if (!string.IsNullOrEmpty(item.FullImagePath) && File.Exists(item.FullImagePath))
+                    {
+                        var bytes = await File.ReadAllBytesAsync(item.FullImagePath);
+                        ok = await _clipboardService.WriteImagePngAsync(bytes);
+                    }
+                    break;
+                case ClipboardItemKind.Files:
+                    ok = await _clipboardService.WriteFilesAsync(item.Record.FilePaths);
+                    break;
+            }
+        }
+        catch
+        {
+            ok = false;
         }
 
         if (!ok)
@@ -204,20 +232,25 @@ public sealed partial class ClipboardViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void TogglePauseRecording()
     {
-        var cfg = _configStore.Current;
-        cfg.Clipboard.Enabled = !cfg.Clipboard.Enabled;
-        _configStore.Save(cfg);
-        IsRecordingPaused = !cfg.Clipboard.Enabled;
-        FeedbackRequested?.Invoke(
-            IsRecordingPaused ? "已暂停记录" : "已恢复记录",
-            IsRecordingPaused ? FeedbackTone.Warning : FeedbackTone.Normal);
+        try
+        {
+            var updated = _configStore.Update(cfg => cfg.Clipboard.Enabled = !cfg.Clipboard.Enabled);
+            IsRecordingPaused = !updated.Clipboard.Enabled;
+            FeedbackRequested?.Invoke(
+                IsRecordingPaused ? "已暂停记录" : "已恢复记录",
+                IsRecordingPaused ? FeedbackTone.Warning : FeedbackTone.Normal);
+        }
+        catch (Exception ex)
+        {
+            FeedbackRequested?.Invoke($"保存设置失败：{ex.Message}", FeedbackTone.Danger);
+        }
     }
 
     [RelayCommand]
     private void ClearNonFavorites()
     {
         var removed = _repository.ClearNonFavorites();
-        _thumbnailCache.PruneMissingFiles();
+        _ = Task.Run(_thumbnailCache.PruneMissingFiles);
         RefreshList();
         FeedbackRequested?.Invoke(
             removed > 0 ? $"已清空 {removed} 条" : "无可清空记录",
@@ -244,6 +277,10 @@ public sealed partial class ClipboardViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        if (_disposed) return;
+        _disposed = true;
+        _searchDebounceTimer.Stop();
+        _configStore.ConfigChanged -= _configChangedHandler;
         _refreshCts?.Cancel();
         _refreshCts?.Dispose();
         _refreshCts = null;

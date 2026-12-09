@@ -26,6 +26,7 @@ public sealed class WindowsClipboardService : IDisposable
     private const uint CfDib = 8;
     private const uint CfHDrop = 15;
     private const uint WmQuitReader = PInvoke.WM_APP + 10;
+    private const ulong MaxUnicodeTextBytes = 4UL * 1024 * 1024; // 2M UTF-16 chars cap
 
     private readonly DiagnosticLogger _logger;
     private readonly Func<bool> _isRecordingEnabled;
@@ -33,8 +34,10 @@ public sealed class WindowsClipboardService : IDisposable
 
     private readonly BlockingCollection<Action> _writerQueue = [];
     private readonly ManualResetEventSlim _readerReady = new(false);
+    private readonly object _readyLock = new();
 
     private uint _fmtSelfWrite;
+    private uint _fmtInternalSource;
     private uint _fmtPng;
     private uint _fmtExcludeMonitor;
     private uint _fmtViewerIgnore;
@@ -46,7 +49,7 @@ public sealed class WindowsClipboardService : IDisposable
     private WNDPROC? _readerWndProc;
     private string? _readerClassName;
     private bool _started;
-    private bool _disposed;
+    private volatile bool _disposed;
 
     public WindowsClipboardService(
         DiagnosticLogger logger,
@@ -62,10 +65,11 @@ public sealed class WindowsClipboardService : IDisposable
 
     public void Start()
     {
-        if (_started) return;
+        if (_started || _disposed) return;
         _started = true;
 
         _fmtSelfWrite = RegisterFormat("STool.v2.SelfWrite");
+        _fmtInternalSource = RegisterFormat("STool.v2.InternalSource");
         _fmtPng = RegisterFormat("PNG");
         _fmtExcludeMonitor = RegisterFormat("ExcludeClipboardContentFromMonitorProcessing");
         _fmtViewerIgnore = RegisterFormat("Clipboard Viewer Ignore");
@@ -91,56 +95,67 @@ public sealed class WindowsClipboardService : IDisposable
 
     public Task<bool> WriteTextAsync(string text)
     {
+        if (_disposed) return Task.FromResult(false);
         Start();
-        var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        if (_writerQueue.IsAddingCompleted)
-        {
-            tcs.SetResult(false);
-            return tcs.Task;
-        }
-
-        _writerQueue.Add(() => tcs.SetResult(WriteTextOnWriterSta(text)));
-        return tcs.Task;
+        return EnqueueWrite(() => WriteTextOnWriterSta(text));
     }
 
     public async Task<bool> WriteImagePngAsync(byte[] pngBytes, bool suppressHistoryRecord = true)
     {
-        if (pngBytes.Length == 0) return false;
+        if (pngBytes.Length == 0 || _disposed) return false;
         Start();
 
         // Decode PNG -> universal 32bpp CF_DIB on an MTA ThreadPool thread (never block STA on WinRT async).
         var dibBytes = await Task.Run(() =>
             DibPngCodec.TryConvertPngToDib(pngBytes, out var dib) ? dib : null);
 
-        var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        if (_writerQueue.IsAddingCompleted)
-        {
-            tcs.SetResult(false);
-            return await tcs.Task;
-        }
-
-        _writerQueue.Add(() => tcs.SetResult(WriteImageOnWriterSta(pngBytes, dibBytes, suppressHistoryRecord)));
-        return await tcs.Task;
+        if (_disposed) return false;
+        return await EnqueueWrite(() => WriteImageOnWriterSta(pngBytes, dibBytes, suppressHistoryRecord));
     }
 
     public Task<bool> WriteFilesAsync(IReadOnlyList<string> filePaths)
     {
+        if (_disposed) return Task.FromResult(false);
         Start();
-        var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        if (_writerQueue.IsAddingCompleted)
-        {
-            tcs.SetResult(false);
-            return tcs.Task;
-        }
 
         var snapshot = filePaths.Where(FileOrDirExists).ToList();
         if (snapshot.Count == 0)
         {
-            tcs.SetResult(false);
+            return Task.FromResult(false);
+        }
+
+        return EnqueueWrite(() => WriteFilesOnWriterSta(snapshot));
+    }
+
+    private Task<bool> EnqueueWrite(Func<bool> writeAction)
+    {
+        var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (_disposed || _writerQueue.IsAddingCompleted)
+        {
+            tcs.TrySetResult(false);
             return tcs.Task;
         }
 
-        _writerQueue.Add(() => tcs.SetResult(WriteFilesOnWriterSta(snapshot)));
+        try
+        {
+            _writerQueue.Add(() =>
+            {
+                try
+                {
+                    tcs.TrySetResult(writeAction());
+                }
+                catch (Exception ex)
+                {
+                    _logger.Error("ClipboardWriter", "Clipboard write failed", ex);
+                    tcs.TrySetResult(false);
+                }
+            });
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ObjectDisposedException)
+        {
+            tcs.TrySetResult(false);
+        }
+
         return tcs.Task;
     }
 
@@ -173,6 +188,7 @@ public sealed class WindowsClipboardService : IDisposable
         var instanceHandle = new HINSTANCE(hInstance.Value);
         var hwndMessage = new HWND((nint)(-3));
 
+        ushort registeredAtom = 0;
         fixed (char* clsPtr = _readerClassName)
         {
             var wc = new WNDCLASSEXW
@@ -183,17 +199,20 @@ public sealed class WindowsClipboardService : IDisposable
                 lpszClassName = clsPtr
             };
 
-            PInvoke.RegisterClassEx(wc);
-            _readerHwnd = PInvoke.CreateWindowEx(
-                0,
-                clsPtr,
-                clsPtr,
-                0,
-                0, 0, 0, 0,
-                hwndMessage,
-                default,
-                instanceHandle,
-                null);
+            registeredAtom = PInvoke.RegisterClassEx(wc);
+            if (registeredAtom != 0)
+            {
+                _readerHwnd = PInvoke.CreateWindowEx(
+                    0,
+                    clsPtr,
+                    clsPtr,
+                    0,
+                    0, 0, 0, 0,
+                    hwndMessage,
+                    default,
+                    instanceHandle,
+                    null);
+            }
         }
 
         if (!_readerHwnd.IsNull)
@@ -201,10 +220,21 @@ public sealed class WindowsClipboardService : IDisposable
             PInvoke.AddClipboardFormatListener(_readerHwnd);
         }
 
-        _readerReady.Set();
+        lock (_readyLock)
+        {
+            if (!_disposed) _readerReady.Set();
+        }
 
         if (_readerHwnd.IsNull)
         {
+            if (registeredAtom != 0 && _readerClassName is not null)
+            {
+                fixed (char* clsPtr = _readerClassName)
+                {
+                    PInvoke.UnregisterClass(clsPtr, instanceHandle);
+                }
+            }
+
             _logger.Error("ClipboardReader", "Failed to create clipboard listener message window.");
             return;
         }
@@ -229,7 +259,15 @@ public sealed class WindowsClipboardService : IDisposable
     {
         if (msg == PInvoke.WM_CLIPBOARDUPDATE)
         {
-            HandleClipboardUpdateOnReaderSta();
+            try
+            {
+                HandleClipboardUpdateOnReaderSta();
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("ClipboardReader", "Unhandled error in clipboard listener", ex);
+            }
+
             return new LRESULT(0);
         }
 
@@ -256,18 +294,22 @@ public sealed class WindowsClipboardService : IDisposable
         if (_fmtExcludeMonitor != 0 && PInvoke.IsClipboardFormatAvailable(_fmtExcludeMonitor)) return;
         if (_fmtViewerIgnore != 0 && PInvoke.IsClipboardFormatAvailable(_fmtViewerIgnore)) return;
 
-        var sourceApp = ResolveClipboardSourceProcessName();
-        if (!string.IsNullOrEmpty(sourceApp) && _isProcessExcluded(sourceApp))
+        var isInternalSource = _fmtInternalSource != 0 && PInvoke.IsClipboardFormatAvailable(_fmtInternalSource);
+        var sourceApp = isInternalSource ? "STool.exe" : ResolveClipboardSourceProcessName();
+        if (!isInternalSource && !string.IsNullOrEmpty(sourceApp) && _isProcessExcluded(sourceApp))
         {
             return;
         }
 
         if (!TryOpenClipboardOnSta(_readerHwnd))
         {
+            _logger.Warn("ClipboardReader", "Failed to open clipboard after retries.");
             return;
         }
 
         ClipboardCapturePayload? captured = null;
+        byte[]? rawDibBytes = null;
+        string? fallbackText = null;
         try
         {
             // Re-check self-write and privacy formats inside the lock.
@@ -292,7 +334,8 @@ public sealed class WindowsClipboardService : IDisposable
                     captured = ClipboardCapturePayload.FromFiles(files, sourceApp);
                 }
             }
-            else if (_fmtPng != 0 && PInvoke.IsClipboardFormatAvailable(_fmtPng))
+
+            if (captured is null && _fmtPng != 0 && PInvoke.IsClipboardFormatAvailable(_fmtPng))
             {
                 var pngBytes = ReadRawBytesLocked(_fmtPng);
                 if (pngBytes is not null &&
@@ -303,23 +346,16 @@ public sealed class WindowsClipboardService : IDisposable
                     captured = ClipboardCapturePayload.FromImage(pngBytes, w, h, sourceApp);
                 }
             }
-            else if (PInvoke.IsClipboardFormatAvailable(CfDib))
+
+            if (captured is null && PInvoke.IsClipboardFormatAvailable(CfDib))
             {
-                var dibBytes = ReadRawBytesLocked(CfDib);
-                if (dibBytes is not null &&
-                    DibPngCodec.TryConvertDibToPng(dibBytes, out var pngBytes, out var w, out var h) &&
-                    pngBytes.Length <= ClipboardCapturePayload.MaxImageBytes)
-                {
-                    captured = ClipboardCapturePayload.FromImage(pngBytes, w, h, sourceApp);
-                }
+                // Copy raw DIB bytes inside the lock; encode PNG AFTER CloseClipboard so other apps are never blocked.
+                rawDibBytes = ReadRawBytesLocked(CfDib);
             }
-            else if (PInvoke.IsClipboardFormatAvailable(CfUnicodeText))
+
+            if (captured is null && PInvoke.IsClipboardFormatAvailable(CfUnicodeText))
             {
-                var text = ReadUnicodeTextLocked();
-                if (!string.IsNullOrWhiteSpace(text))
-                {
-                    captured = ClipboardCapturePayload.FromText(text, sourceApp);
-                }
+                fallbackText = ReadUnicodeTextLocked();
             }
         }
         catch (Exception ex)
@@ -331,9 +367,38 @@ public sealed class WindowsClipboardService : IDisposable
             PInvoke.CloseClipboard();
         }
 
+        // Convert raw DIB to PNG outside the global clipboard lock.
+        if (captured is null && rawDibBytes is not null)
+        {
+            try
+            {
+                if (DibPngCodec.TryConvertDibToPng(rawDibBytes, out var pngBytes, out var w, out var h) &&
+                    pngBytes.Length <= ClipboardCapturePayload.MaxImageBytes)
+                {
+                    captured = ClipboardCapturePayload.FromImage(pngBytes, w, h, sourceApp);
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.Warn("ClipboardReader", $"Failed encoding DIB clipboard image: {ex.Message}");
+            }
+        }
+
+        if (captured is null && !string.IsNullOrWhiteSpace(fallbackText))
+        {
+            captured = ClipboardCapturePayload.FromText(fallbackText, sourceApp);
+        }
+
         if (captured is not null)
         {
-            ClipboardCaptured?.Invoke(captured);
+            try
+            {
+                ClipboardCaptured?.Invoke(captured);
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("ClipboardReader", "ClipboardCaptured subscriber failed", ex);
+            }
         }
     }
 
@@ -379,6 +444,10 @@ public sealed class WindowsClipboardService : IDisposable
             if (suppressHistoryRecord)
             {
                 AttachSelfWriteMarkerLocked();
+            }
+            else if (_fmtInternalSource != 0)
+            {
+                SetGlobalBytesLocked(_fmtInternalSource, [1]);
             }
 
             return true;
@@ -458,14 +527,17 @@ public sealed class WindowsClipboardService : IDisposable
     private static bool TryOpenClipboardOnSta(HWND owner)
     {
         // Synchronous short sleep on dedicated STA thread — NEVER await Task.Delay.
-        for (var i = 0; i < 6; i++)
+        for (var i = 0; i < 10; i++)
         {
             if (PInvoke.OpenClipboard(owner))
             {
                 return true;
             }
 
-            Thread.Sleep(20);
+            if (i < 9)
+            {
+                Thread.Sleep(25);
+            }
         }
 
         return false;
@@ -500,11 +572,25 @@ public sealed class WindowsClipboardService : IDisposable
         if (handle.IsNull) return null;
 
         var hGlobal = new HGLOBAL(handle.Value);
+        var byteSize = PInvoke.GlobalSize(hGlobal);
+        if (byteSize < 2 || byteSize > MaxUnicodeTextBytes)
+        {
+            return null;
+        }
+
         var ptr = PInvoke.GlobalLock(hGlobal);
         if (ptr is null) return null;
         try
         {
-            return Marshal.PtrToStringUni((nint)ptr);
+            var maxChars = (int)(byteSize / 2);
+            var span = new ReadOnlySpan<char>(ptr, maxChars);
+            var nullIndex = span.IndexOf('\0');
+            if (nullIndex >= 0)
+            {
+                span = span[..nullIndex];
+            }
+
+            return span.Length == 0 ? null : new string(span);
         }
         finally
         {
@@ -590,7 +676,7 @@ public sealed class WindowsClipboardService : IDisposable
 
         try
         {
-            var buf = new char[512];
+            var buf = new char[1024];
             uint len = (uint)buf.Length;
             fixed (char* ptr = buf)
             {
@@ -633,13 +719,17 @@ public sealed class WindowsClipboardService : IDisposable
         {
         }
 
-        if (!_readerHwnd.IsNull)
+        var readerHwnd = _readerHwnd;
+        if (!readerHwnd.IsNull)
         {
-            PInvoke.PostMessage(_readerHwnd, WmQuitReader, default, default);
+            PInvoke.PostMessage(readerHwnd, WmQuitReader, default, default);
             _readerThread?.Join(1000);
         }
 
         _writerQueue.Dispose();
-        _readerReady.Dispose();
+        lock (_readyLock)
+        {
+            _readerReady.Dispose();
+        }
     }
 }

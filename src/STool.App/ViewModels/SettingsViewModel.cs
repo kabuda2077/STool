@@ -210,7 +210,13 @@ public sealed partial class SettingsViewModel : ObservableObject
         if (all.Any(kv => kv.Key != action && kv.Value.ValueEquals(binding)))
         {
             RaiseFeedback("快捷键冲突", FeedbackTone.Warning);
-            LoadFromConfig(_configStore.Current);
+            // Restore only hotkey properties from saved config so unsaved AI connection drafts are preserved.
+            var saved = _configStore.Current.General.Hotkeys;
+            HotkeyScreenshot = saved.Screenshot.Clone();
+            HotkeyTranslate = saved.Translate.Clone();
+            HotkeyClipboard = saved.Clipboard.Clone();
+            HotkeyLanTransfer = saved.LanTransfer.Clone();
+            HotkeySettings = saved.Settings.Clone();
             return;
         }
 

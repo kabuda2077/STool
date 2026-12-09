@@ -54,13 +54,20 @@ public partial class OcrResultWindow : Window
         var text = ResultTextBox.Text ?? string.Empty;
         if (string.IsNullOrEmpty(text) || _copyTextAction is null) return;
 
-        if (await _copyTextAction(text))
+        try
         {
-            Feedback.Show("已复制", FeedbackTone.Normal);
+            if (await _copyTextAction(text))
+            {
+                Feedback.Show("已复制", FeedbackTone.Normal);
+            }
+            else
+            {
+                Feedback.Show("剪贴板被占用，复制失败", FeedbackTone.Danger);
+            }
         }
-        else
+        catch (Exception ex)
         {
-            Feedback.Show("剪贴板被占用，复制失败", FeedbackTone.Danger);
+            Feedback.Show($"复制失败：{ex.Message}", FeedbackTone.Danger);
         }
     }
 }

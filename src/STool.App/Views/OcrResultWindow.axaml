@@ -47,7 +47,7 @@
                           VerticalAlignment="Center"
                           Spacing="6">
                 <Button Classes="secondary compact"
-                        Content="送去翻译"
+                        Content="翻译"
                         Click="OnSendToTranslateClick" />
                 <Button Classes="primary compact"
                         Content="复制"

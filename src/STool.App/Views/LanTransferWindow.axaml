@@ -74,7 +74,7 @@
                     Width="28"
                     Padding="0"
                     IsVisible="{Binding ShowToolbarQrButton}"
-                    ToolTip.Tip="扫码配对或管理设备"
+                    ToolTip.Tip="配对码与设备"
                     Click="OnToggleQrPopoverClick">
               <controls:LucideIcon Data="{StaticResource IconQr}"
                                    IconSize="14"
@@ -133,7 +133,7 @@
                                 HorizontalAlignment="Center"
                                 Height="24"
                                 Padding="8,0"
-                                ToolTip.Tip="点击复制访问地址"
+                                ToolTip.Tip="复制地址"
                                 Command="{Binding CopyLanAddressCommand}">
                           <TextBlock Text="{Binding IpAddressDisplay}"
                                      FontSize="13.5"
@@ -191,7 +191,7 @@
                                    IsVisible="{Binding IsStartFailed}">
                 <controls:StatePanel.ActionsContent>
                   <Button Classes="primary"
-                          Content="自动换端口并重试"
+                          Content="换端口重试"
                           Command="{Binding RetryStartWithNewPortCommand}" />
                 </controls:StatePanel.ActionsContent>
               </controls:StatePanel>
@@ -235,14 +235,14 @@
                         Height="26"
                         Padding="10,0"
                         Margin="0,-4,0,0"
-                        ToolTip.Tip="点击复制访问地址"
+                        ToolTip.Tip="复制地址"
                         Command="{Binding CopyLanAddressCommand}">
                   <TextBlock Text="{Binding IpAddressDisplay}"
                              FontSize="14"
                              Foreground="{StaticResource TextSecondaryBrush}" />
                 </Button>
 
-                <TextBlock Text="手机扫码或输入配对码连接，也可直接拖入文件待发"
+                <TextBlock Text="扫码或输配对码连接，支持拖入文件"
                            FontSize="12"
                            Foreground="{StaticResource TextHintBrush}"
                            HorizontalAlignment="Center" />
@@ -344,14 +344,14 @@
                           Height="26"
                           Padding="10,0"
                           Margin="0,-4,0,0"
-                          ToolTip.Tip="点击复制访问地址"
+                          ToolTip.Tip="复制地址"
                           Command="{Binding CopyLanAddressCommand}">
                     <TextBlock Text="{Binding IpAddressDisplay}"
                                FontSize="14"
                                Foreground="{StaticResource TextSecondaryBrush}" />
                   </Button>
 
-                  <TextBlock Text="手机扫码或输入配对码连接后，即可接收以上文件"
+                  <TextBlock Text="扫码或输配对码接收文件"
                              FontSize="12"
                              Foreground="{StaticResource TextHintBrush}"
                              HorizontalAlignment="Center" />
@@ -361,7 +361,7 @@
               <!-- STATE 3: Connected Unified Transfer Queue -->
               <Grid RowDefinitions="*,Auto" IsVisible="{Binding ShowConnectedState}">
                 <TextBlock Grid.Row="0"
-                           Text="手机已连接，拖入文件或文件夹即可发送"
+                           Text="拖入文件或文件夹发送"
                            FontSize="12.5"
                            Foreground="{StaticResource TextHintBrush}"
                            HorizontalAlignment="Center"
@@ -447,7 +447,7 @@
                 </ScrollViewer>
 
                 <TextBlock Grid.Row="1"
-                           Text="拖入文件或文件夹即可发送"
+                           Text="拖入文件或文件夹发送"
                            FontSize="11.5"
                            Foreground="{StaticResource TextHintBrush}"
                            HorizontalAlignment="Center"
@@ -464,7 +464,7 @@
                       BorderBrush="{StaticResource AccentBrush}"
                       BorderThickness="{DynamicResource HairlineThickness}"
                       CornerRadius="6">
-                <TextBlock Text="松开鼠标即可添加到发送队列"
+                <TextBlock Text="松开添加文件"
                            FontSize="13.5"
                            Foreground="{StaticResource AccentTextBrush}"
                            HorizontalAlignment="Center"

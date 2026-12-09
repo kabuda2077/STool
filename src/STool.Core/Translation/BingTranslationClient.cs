@@ -84,7 +84,7 @@ public sealed class BingTranslationClient : IDisposable
                 _logger.Warn("BingTranslate", "Received HTML/captcha page from Bing endpoint.");
                 throw new TranslationException(
                     TranslationErrorKind.NetworkOrService,
-                    "Bing 翻译暂时受限或返回异常页面，请稍后重试或切换 AI 翻译");
+                    "Bing 翻译受限，请重试或切换 AI");
             }
 
             if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden && attempt == 0)
@@ -136,7 +136,7 @@ public sealed class BingTranslationClient : IDisposable
             {
                 throw new TranslationException(
                     TranslationErrorKind.NetworkOrService,
-                    "无法获取 Bing 翻译访问令牌，请检查网络或切换 AI 翻译");
+                    "无法连接 Bing 翻译，请检查网络");
             }
 
             _cachedToken = tokenText;
@@ -170,7 +170,7 @@ public sealed class BingTranslationClient : IDisposable
             using var doc = JsonDocument.Parse(json);
             if (doc.RootElement.ValueKind != JsonValueKind.Array || doc.RootElement.GetArrayLength() == 0)
             {
-                throw new TranslationException(TranslationErrorKind.NetworkOrService, "Bing 翻译返回格式异常");
+                throw new TranslationException(TranslationErrorKind.NetworkOrService, "Bing 翻译响应异常");
             }
 
             var first = doc.RootElement[0];
@@ -178,14 +178,14 @@ public sealed class BingTranslationClient : IDisposable
                 translations.ValueKind != JsonValueKind.Array ||
                 translations.GetArrayLength() == 0)
             {
-                throw new TranslationException(TranslationErrorKind.NetworkOrService, "Bing 翻译未返回有效译文");
+                throw new TranslationException(TranslationErrorKind.NetworkOrService, "Bing 翻译响应异常");
             }
 
             return translations[0].GetProperty("text").GetString() ?? string.Empty;
         }
         catch (JsonException)
         {
-            throw new TranslationException(TranslationErrorKind.NetworkOrService, "Bing 翻译返回了无法解析的内容");
+            throw new TranslationException(TranslationErrorKind.NetworkOrService, "Bing 翻译响应异常");
         }
     }
 

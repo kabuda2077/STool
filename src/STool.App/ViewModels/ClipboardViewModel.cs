@@ -150,8 +150,8 @@ public sealed partial class ClipboardViewModel : ObservableObject, IDisposable
         if (!ok)
         {
             var err = item.Kind == ClipboardItemKind.Files
-                ? "原文件已不存在或剪贴板正被占用"
-                : "复制失败，剪贴板正被占用";
+                ? "文件不存在或剪贴板被占用"
+                : "剪贴板被占用，复制失败";
             FeedbackRequested?.Invoke(err, FeedbackTone.Danger);
             return;
         }
@@ -209,7 +209,7 @@ public sealed partial class ClipboardViewModel : ObservableObject, IDisposable
         _configStore.Save(cfg);
         IsRecordingPaused = !cfg.Clipboard.Enabled;
         FeedbackRequested?.Invoke(
-            IsRecordingPaused ? "已暂停剪贴板记录" : "已恢复剪贴板记录",
+            IsRecordingPaused ? "已暂停记录" : "已恢复记录",
             IsRecordingPaused ? FeedbackTone.Warning : FeedbackTone.Normal);
     }
 
@@ -220,7 +220,7 @@ public sealed partial class ClipboardViewModel : ObservableObject, IDisposable
         _thumbnailCache.PruneMissingFiles();
         RefreshList();
         FeedbackRequested?.Invoke(
-            removed > 0 ? $"已清空 {removed} 条记录（已保留收藏）" : "没有可清空的非收藏记录",
+            removed > 0 ? $"已清空 {removed} 条" : "无可清空记录",
             FeedbackTone.Normal);
     }
 

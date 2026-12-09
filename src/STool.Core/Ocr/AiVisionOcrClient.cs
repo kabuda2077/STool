@@ -125,12 +125,12 @@ public sealed class AiVisionOcrClient : IDisposable
         }
         catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return OcrResult.Fail(OcrErrorKind.NetworkOrService, "视觉识别超时，请检查网络或代理");
+            return OcrResult.Fail(OcrErrorKind.NetworkOrService, "请求超时，请检查网络");
         }
         catch (HttpRequestException ex)
         {
             _logger.Error("AiVisionOcr", "Vision OCR network error", ex);
-            return OcrResult.Fail(OcrErrorKind.NetworkOrService, "无法连接到视觉识别服务器");
+            return OcrResult.Fail(OcrErrorKind.NetworkOrService, "无法连接服务器");
         }
     }
 

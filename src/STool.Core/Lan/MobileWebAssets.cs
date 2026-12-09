@@ -201,7 +201,7 @@ public static class MobileWebAssets
 
       <div class="section-title">来自电脑的文件</div>
       <div id="waiting-list" class="card">
-        <div class="empty">等待电脑端拖入或选择文件</div>
+        <div class="empty">等待电脑发送文件</div>
       </div>
     </div>
 
@@ -209,7 +209,7 @@ public static class MobileWebAssets
     <div id="view-offline" class="hidden">
       <div class="card" style="text-align:center;padding:28px 16px;">
         <div style="font-size:15px;font-weight:700;margin-bottom:6px;">与电脑连接已断开</div>
-        <div style="font-size:13px;color:var(--muted);margin-bottom:16px;">请确认电脑端 STool 局域网传输仍处于开启状态</div>
+        <div style="font-size:13px;color:var(--muted);margin-bottom:16px;">请确认电脑端已开启局域网传输</div>
         <button id="reconnect-btn" type="button" class="btn btn-primary">重新连接</button>
       </div>
     </div>
@@ -336,7 +336,7 @@ public static class MobileWebAssets
 
       const waiting = (snap.waitingTransfers || []).filter(t => t.direction === 0);
       if (waiting.length === 0) {
-        $('waiting-list').innerHTML = '<div class="empty">等待电脑端拖入或选择文件</div>';
+        $('waiting-list').innerHTML = '<div class="empty">等待电脑发送文件</div>';
         return;
       }
 

@@ -40,7 +40,7 @@ public sealed class ClipboardRepository : IDisposable
                 if (dbExists && !VerifyDatabaseIntegrity(conn))
                 {
                     conn.Dispose();
-                    HandleCorruption("剪贴板数据库校验失败，已备份损坏文件并暂停记录（历史图片未受影响）。");
+                    HandleCorruption("剪贴板数据库损坏，已备份并暂停记录");
                     return false;
                 }
 
@@ -51,7 +51,7 @@ public sealed class ClipboardRepository : IDisposable
             catch (SqliteException ex)
             {
                 _logger.Error("ClipboardDb", "SQLite initialization failed; disabling clipboard DB to protect images.", ex);
-                HandleCorruption("剪贴板数据库已损坏，已备份原文件并暂停剪贴板记录，未删除磁盘图片。");
+                HandleCorruption("剪贴板数据库损坏，已备份并暂停记录");
                 return false;
             }
         }

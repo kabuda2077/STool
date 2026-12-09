@@ -120,7 +120,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         dirty.IsExpanded = true;
         dirty.ShowUnsavedGuard = true;
         _pendingGuardAction = () => SelectedTabIndex = targetTabIndex;
-        RaiseFeedback("当前连接有未保存修改", FeedbackTone.Warning);
+        RaiseFeedback("连接有未保存修改", FeedbackTone.Warning);
         return false;
     }
 
@@ -133,7 +133,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         dirty.IsExpanded = true;
         dirty.ShowUnsavedGuard = true;
         _pendingGuardAction = continueClose;
-        RaiseFeedback("当前连接有未保存修改", FeedbackTone.Warning);
+        RaiseFeedback("连接有未保存修改", FeedbackTone.Warning);
         return false;
     }
 
@@ -209,7 +209,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         if (all.Any(kv => kv.Key != action && kv.Value.ValueEquals(binding)))
         {
-            RaiseFeedback("该快捷键与其他功能冲突", FeedbackTone.Warning);
+            RaiseFeedback("快捷键冲突", FeedbackTone.Warning);
             LoadFromConfig(_configStore.Current);
             return;
         }
@@ -247,7 +247,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         if (_suppressAutoSave) return;
         _onTrayVisibilityChanged(!value);
         PersistConfig(value
-            ? $"随时按 {HotkeySettings.ToDisplayString()} 打开设置"
+            ? $"按 {HotkeySettings.ToDisplayString()} 可打开设置"
             : "已自动保存");
     }
 
@@ -333,7 +333,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         if (ExcludedApps.Any(a => string.Equals(a, raw, StringComparison.OrdinalIgnoreCase)))
         {
-            RaiseFeedback("该应用已在排除列表中", FeedbackTone.Warning);
+            RaiseFeedback("该应用已存在", FeedbackTone.Warning);
             return;
         }
 
@@ -368,7 +368,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             dirty.IsExpanded = true;
             dirty.ShowUnsavedGuard = true;
             _pendingGuardAction = AddAiConnectionInternal;
-            RaiseFeedback("请先处理未保存的连接修改", FeedbackTone.Warning);
+            RaiseFeedback("连接有未保存修改", FeedbackTone.Warning);
             return;
         }
 
@@ -399,7 +399,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         UpdateDeletePermissions();
         OnPropertyChanged(nameof(HasNoAiConnections));
         RebuildBindingOptions(SelectedOcrConnectionId, SelectedTranslationConnectionId);
-        PersistConfig("已添加连接，请填写 API Key");
+        PersistConfig("已添加连接");
     }
 
     private AiConnectionItemViewModel CreateConnectionVm(AiConnectionProfile profile) =>

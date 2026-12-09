@@ -48,7 +48,7 @@ public sealed class AiConnectionClient : IDisposable
             (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) ||
             string.IsNullOrWhiteSpace(uri.Host))
         {
-            return (false, null, null, "接口地址格式无效，需以 http:// 或 https:// 开头");
+            return (false, null, null, "地址需以 http:// 或 https:// 开头");
         }
 
         var trimmedKey = (apiKey ?? string.Empty).Trim();
@@ -97,12 +97,12 @@ public sealed class AiConnectionClient : IDisposable
         catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             _logger.Warn("AI", "FetchModels timed out");
-            return new AiModelsResult(false, [], "请求超时，请检查网络或代理设置");
+            return new AiModelsResult(false, [], "请求超时，请检查网络");
         }
         catch (HttpRequestException ex)
         {
             _logger.Error("AI", "FetchModels network error", ex);
-            return new AiModelsResult(false, [], "无法连接到接口服务器，请检查地址或网络");
+            return new AiModelsResult(false, [], "无法连接服务器");
         }
         catch (Exception ex)
         {
@@ -187,13 +187,13 @@ public sealed class AiConnectionClient : IDisposable
         catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             sw.Stop();
-            return new AiTestResult(false, sw.ElapsedMilliseconds, "连接超时，请检查网络或代理");
+            return new AiTestResult(false, sw.ElapsedMilliseconds, "请求超时，请检查网络");
         }
         catch (HttpRequestException ex)
         {
             sw.Stop();
             _logger.Error("AI", "TestConnection network error", ex);
-            return new AiTestResult(false, sw.ElapsedMilliseconds, "无法连接到接口服务器");
+            return new AiTestResult(false, sw.ElapsedMilliseconds, "无法连接服务器");
         }
         catch (Exception ex)
         {
@@ -239,11 +239,11 @@ public sealed class AiConnectionClient : IDisposable
         var serverMessage = ExtractErrorMessage(responseBody);
         return statusCode switch
         {
-            HttpStatusCode.Unauthorized => "401 鉴权失败，请检查 API Key",
-            HttpStatusCode.Forbidden => "403 无权访问该接口或模型",
-            HttpStatusCode.NotFound => "404 接口路径或模型不存在",
-            HttpStatusCode.TooManyRequests => "429 请求过于频繁或额度不足",
-            >= HttpStatusCode.InternalServerError => $"{(int)statusCode} 服务端暂时异常，请稍后重试",
+            HttpStatusCode.Unauthorized => "401 API Key 无效",
+            HttpStatusCode.Forbidden => "403 无权访问",
+            HttpStatusCode.NotFound => "404 接口或模型不存在",
+            HttpStatusCode.TooManyRequests => "429 请求限流或额度不足",
+            >= HttpStatusCode.InternalServerError => $"{(int)statusCode} 服务端异常",
             _ => string.IsNullOrWhiteSpace(serverMessage)
                 ? $"HTTP {(int)statusCode} 请求失败"
                 : $"HTTP {(int)statusCode}：{serverMessage}"

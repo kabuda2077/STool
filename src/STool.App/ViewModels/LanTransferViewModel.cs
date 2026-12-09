@@ -167,7 +167,7 @@ public sealed partial class LanTransferViewModel : ObservableObject
         {
             // DESIGN.md §5.4: Active transfer -> hide window, continue in background, auto-stop when done.
             _server.RequestStopWhenActiveTransfersComplete();
-            backgroundNotice = "传输将在后台继续，完成后自动停止服务";
+            backgroundNotice = "已在后台继续传输";
             return true;
         }
 
@@ -215,7 +215,7 @@ public sealed partial class LanTransferViewModel : ObservableObject
         var url = $"http://{IpAddressDisplay}";
         if (await _copyTextAction(url))
         {
-            FeedbackRequested?.Invoke("已复制访问地址", FeedbackTone.Normal);
+            FeedbackRequested?.Invoke("已复制地址", FeedbackTone.Normal);
         }
     }
 
@@ -223,7 +223,7 @@ public sealed partial class LanTransferViewModel : ObservableObject
     private void RevokeRememberedDevices()
     {
         _server.RevokeRememberedDevices();
-        FeedbackRequested?.Invoke("已吊销所有已记住设备", FeedbackTone.Normal);
+        FeedbackRequested?.Invoke("已吊销所有设备", FeedbackTone.Normal);
     }
 
     [RelayCommand]

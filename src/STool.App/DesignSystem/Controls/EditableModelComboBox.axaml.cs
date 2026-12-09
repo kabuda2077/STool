@@ -161,7 +161,7 @@ public partial class EditableModelComboBox : UserControl
         {
             OptionsPanel.Children.Add(new TextBlock
             {
-                Text = "暂无预设，可直接输入或点击获取模型",
+                Text = "暂无预设模型",
                 FontSize = 12,
                 Foreground = this.TryFindResource("TextHintBrush", out var b) && b is IBrush br ? br : Brushes.Gray,
                 Margin = new Thickness(8, 8)

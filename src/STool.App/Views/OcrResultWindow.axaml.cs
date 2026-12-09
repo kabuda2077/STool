@@ -60,7 +60,7 @@ public partial class OcrResultWindow : Window
         }
         else
         {
-            Feedback.Show("复制失败，剪贴板正被占用", FeedbackTone.Danger);
+            Feedback.Show("剪贴板被占用，复制失败", FeedbackTone.Danger);
         }
     }
 }

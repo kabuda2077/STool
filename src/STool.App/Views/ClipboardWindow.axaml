@@ -43,7 +43,7 @@
         <TextBox x:Name="SearchBox"
                  Height="32"
                  Padding="32,0,32,0"
-                 Watermark="搜索文本、文件路径或来源应用…"
+                 Watermark="搜索历史记录…"
                  Text="{Binding SearchText, Mode=TwoWay}" />
         <controls:LucideIcon Data="{StaticResource IconSearch}"
                              IconSize="14"
@@ -201,7 +201,7 @@
                         <Grid IsVisible="{Binding IsImage}" ColumnDefinitions="Auto,*" ColumnSpacing="10">
                           <Button Grid.Column="0"
                                   Classes="thumb-btn"
-                                  ToolTip.Tip="点击查看大图（Space）"
+                                  ToolTip.Tip="查看大图（Space）"
                                   Click="OnImageThumbClick">
                             <Border Classes="thumb-frame"
                                     Width="52"

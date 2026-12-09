@@ -339,7 +339,7 @@
                                 Margin="24,42"
                                 HorizontalAlignment="Center"
                                 Spacing="12">
-                      <TextBlock Text="还没有配置 AI 连接"
+                      <TextBlock Text="暂无 AI 连接"
                                  FontSize="13"
                                  Foreground="{StaticResource TextHintBrush}"
                                  HorizontalAlignment="Center" />
@@ -421,7 +421,7 @@
                                   <TextBlock Grid.Column="0" Text="连接名称" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
                                   <TextBox Grid.Column="1"
                                            Height="32"
-                                           Watermark="例如：公司自建代理"
+                                           Watermark="输入连接名称"
                                            Text="{Binding DraftName, Mode=TwoWay}" />
                                 </Grid>
 
@@ -449,7 +449,7 @@
                                                Classes.error="{Binding HasKeyError}"
                                                Padding="10,0,34,0"
                                                PasswordChar="{Binding PasswordChar}"
-                                               Watermark="粘贴 API Key（本地加密存储）"
+                                               Watermark="输入 API Key"
                                                Text="{Binding DraftApiKey, Mode=TwoWay}" />
                                       <Button Classes="icon-btn"
                                               Width="24"
@@ -458,7 +458,7 @@
                                               HorizontalAlignment="Right"
                                               VerticalAlignment="Center"
                                               Margin="0,0,4,0"
-                                              ToolTip.Tip="显示或隐藏 API Key"
+                                              ToolTip.Tip="显示 / 隐藏"
                                               Command="{Binding ToggleKeyVisibilityCommand}">
                                         <Grid>
                                           <controls:LucideIcon Data="{StaticResource IconEye}"
@@ -484,7 +484,7 @@
                                   <TextBlock Grid.Column="0" Text="翻译模型" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
                                   <controls:EditableModelComboBox Grid.Column="1"
                                                                   Text="{Binding DraftTranslationModel, Mode=TwoWay}"
-                                                                  Watermark="输入或下拉选择翻译模型"
+                                                                  Watermark="输入或选择模型"
                                                                   Suggestions="{Binding TranslationModelSuggestions}" />
                                 </Grid>
 
@@ -550,7 +550,7 @@
                                         Margin="0,2,0,0">
                                   <Grid ColumnDefinitions="*,Auto">
                                     <TextBlock Grid.Column="0"
-                                               Text="当前连接有未保存修改"
+                                               Text="连接有未保存修改"
                                                FontSize="12"
                                                Foreground="{StaticResource WarningBrush}"
                                                VerticalAlignment="Center" />

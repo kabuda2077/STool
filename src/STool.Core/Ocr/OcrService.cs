@@ -44,7 +44,7 @@ public sealed class OcrService
                 return await _localOcr.RecognizeAsync(bgraPixels, width, height, cancellationToken);
             }
 
-            return OcrResult.Fail(OcrErrorKind.Configuration, "尚未配置 AI 视觉连接，请前往设置添加");
+            return OcrResult.Fail(OcrErrorKind.Configuration, "未配置 AI 视觉连接");
         }
 
         var secret = _protector.Unprotect(profile.EncryptedApiKey);
@@ -55,7 +55,7 @@ public sealed class OcrService
                 return await _localOcr.RecognizeAsync(bgraPixels, width, height, cancellationToken);
             }
 
-            return OcrResult.Fail(OcrErrorKind.Configuration, secret.WarningMessage ?? $"连接「{profile.Name}」未填写 API Key");
+            return OcrResult.Fail(OcrErrorKind.Configuration, secret.WarningMessage ?? $"「{profile.Name}」未填写 API Key");
         }
 
         var aiResult = await _aiVisionClient.RecognizeImageAsync(
@@ -168,14 +168,14 @@ public sealed class InPlaceTranslationPipeline
                 if (profile is null)
                 {
                     return new InPlaceTranslationResult(
-                        false, [], string.Empty, "未配置 AI 翻译连接，请前往设置检查", TranslationErrorKind.Configuration);
+                        false, [], string.Empty, "未配置 AI 翻译连接", TranslationErrorKind.Configuration);
                 }
 
                 var secret = _protector.Unprotect(profile.EncryptedApiKey);
                 if (!secret.IsSuccess || string.IsNullOrWhiteSpace(secret.Value))
                 {
                     return new InPlaceTranslationResult(
-                        false, [], string.Empty, secret.WarningMessage ?? $"连接「{profile.Name}」未填写 API Key", TranslationErrorKind.Configuration);
+                        false, [], string.Empty, secret.WarningMessage ?? $"「{profile.Name}」未填写 API Key", TranslationErrorKind.Configuration);
                 }
 
                 var batch = await _aiClient.TranslateStructuredBlocksAsync(

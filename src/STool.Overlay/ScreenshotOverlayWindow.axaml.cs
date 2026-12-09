@@ -809,7 +809,7 @@ public partial class ScreenshotOverlayWindow : Window
         if (await _callbacks.CopyTextAsync(_inPlaceResult.CombinedPlainText))
         {
             CloseSafely();
-            _callbacks.ShowSystemFeedback?.Invoke("已复制译文纯文本", false);
+            _callbacks.ShowSystemFeedback?.Invoke("已复制译文", false);
         }
     }
 
@@ -874,11 +874,11 @@ public partial class ScreenshotOverlayWindow : Window
             if (await _callbacks.CopyImagePngAsync(pngBytes))
             {
                 CloseSafely();
-                _callbacks.ShowSystemFeedback?.Invoke("截图已复制到剪贴板", false);
+                _callbacks.ShowSystemFeedback?.Invoke("已复制截图", false);
             }
             else
             {
-                ShowOverlayStatus("写入剪贴板失败，请重试", isWarning: false, isError: true);
+                ShowOverlayStatus("复制失败，请重试", isWarning: false, isError: true);
             }
         }
         catch (Exception ex)
@@ -893,7 +893,7 @@ public partial class ScreenshotOverlayWindow : Window
         if (await _callbacks.CopyTextAsync(hex))
         {
             CloseSafely();
-            _callbacks.ShowSystemFeedback?.Invoke($"已复制色值 {hex}", false);
+            _callbacks.ShowSystemFeedback?.Invoke($"已复制 {hex}", false);
         }
     }
 

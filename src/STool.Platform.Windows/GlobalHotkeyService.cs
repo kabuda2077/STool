@@ -116,7 +116,7 @@ public sealed class GlobalHotkeyService : IDisposable
         if (!ok)
         {
             var err = Marshal.GetLastWin32Error();
-            var userMessage = $"{binding.ToDisplayString()} 已被其他程序占用";
+            var userMessage = $"{binding.ToDisplayString()} 已被占用";
             _logger.Warn("Hotkeys", $"RegisterHotKey failed for {action}: {userMessage} (Win32={err})");
             return new HotkeyRegistrationResult(action, false, userMessage);
         }

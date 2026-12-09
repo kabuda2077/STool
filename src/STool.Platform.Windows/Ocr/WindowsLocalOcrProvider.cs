@@ -38,7 +38,7 @@ public sealed class WindowsLocalOcrProvider : ILocalOcrProvider
         {
             return CoreOcrResult.Fail(
                 OcrErrorKind.EngineUnavailable,
-                "当前系统未安装可用的 Windows 本地 OCR 语言包，请在系统设置中安装语言或切换 AI 视觉");
+                "缺少本地 OCR 语言包，请安装或切换 AI 视觉");
         }
 
         try

@@ -64,7 +64,7 @@ public sealed class ConfigStore
                         return new ConfigLoadResult(
                             _current,
                             ConfigLoadStatus.RecoveredFromBackup,
-                            "主配置文件缺失，已从 config.json.bak 恢复。");
+                            "主配置缺失，已从备份恢复");
                     }
 
                     if (!isJsonError)
@@ -72,7 +72,7 @@ public sealed class ConfigStore
                         return new ConfigLoadResult(
                             _current,
                             ConfigLoadStatus.IoError,
-                            "无法读取备份配置文件，请检查文件权限或占用状态。");
+                            "无法读取备份配置，请检查文件权限或占用");
                     }
                 }
 
@@ -92,7 +92,7 @@ public sealed class ConfigStore
                 return new ConfigLoadResult(
                     _current,
                     ConfigLoadStatus.IoError,
-                    "配置文件当前不可访问（可能被占用或权限不足），已保持内存状态未覆盖磁盘文件。");
+                    "配置文件不可访问，未覆盖磁盘文件");
             }
 
             // Only fall back to .bak when primary JSON is genuinely corrupted.
@@ -104,7 +104,7 @@ public sealed class ConfigStore
                 return new ConfigLoadResult(
                     _current,
                     ConfigLoadStatus.RecoveredFromBackup,
-                    "config.json 已损坏，已自动备份并从 config.json.bak 恢复。");
+                    "配置损坏，已从备份恢复");
             }
 
             BackupCorruptedFile(_paths.ConfigPath);
@@ -112,7 +112,7 @@ public sealed class ConfigStore
             return new ConfigLoadResult(
                 _current,
                 ConfigLoadStatus.ResetAfterCorruption,
-                "config.json 已损坏且无有效备份，已备份原文件并使用默认配置。");
+                "配置损坏且无备份，已重置为默认");
         }
     }
 

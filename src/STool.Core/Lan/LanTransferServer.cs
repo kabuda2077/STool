@@ -161,7 +161,7 @@ public sealed class LanTransferServer : IAsyncDisposable
         {
             _logger.Error("LanServer", $"Failed to start Kestrel on port {_port}", ex);
             _startFailed = true;
-            _startError = $"端口 {_port} 可能已被其他程序占用，可自动切换可用端口重试。";
+            _startError = $"端口 {_port} 已被占用";
             BroadcastState();
             return false;
         }

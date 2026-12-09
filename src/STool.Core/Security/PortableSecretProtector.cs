@@ -89,7 +89,7 @@ public sealed class PortableSecretProtector
             return new SecretUnprotectResult(
                 string.Empty,
                 SecretUnprotectStatus.KeyMissing,
-                "未找到 Data/secure.key，已保留原始密文，请恢复密钥或重新填写 API Key。");
+                "缺少 secure.key，请恢复密钥或重填 API Key");
         }
 
         try

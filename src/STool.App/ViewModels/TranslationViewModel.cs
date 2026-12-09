@@ -213,7 +213,7 @@ public sealed partial class TranslationViewModel : ObservableObject
                 _lastTranslatedSource = SourceText;
                 _lastTranslatedEngine = SelectedEngineIndex;
                 _lastTranslatedLang = SelectedLanguageMode;
-                FeedbackRequested?.Invoke("已停止生成", FeedbackTone.Normal);
+                FeedbackRequested?.Invoke("已停止", FeedbackTone.Normal);
             }
         }
         catch (TranslationException ex)
@@ -273,7 +273,7 @@ public sealed partial class TranslationViewModel : ObservableObject
         }
         else
         {
-            FeedbackRequested?.Invoke("复制失败，剪贴板正被占用", FeedbackTone.Danger);
+            FeedbackRequested?.Invoke("剪贴板被占用，复制失败", FeedbackTone.Danger);
         }
     }
 
@@ -287,7 +287,7 @@ public sealed partial class TranslationViewModel : ObservableObject
         }
         else
         {
-            FeedbackRequested?.Invoke("复制失败，剪贴板正被占用", FeedbackTone.Danger);
+            FeedbackRequested?.Invoke("剪贴板被占用，复制失败", FeedbackTone.Danger);
         }
     }
 

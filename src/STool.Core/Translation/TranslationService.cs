@@ -49,7 +49,7 @@ public sealed class TranslationService
         {
             throw new TranslationException(
                 TranslationErrorKind.Configuration,
-                "尚未配置可用的 AI 翻译连接，请前往设置添加或选择连接");
+                "未配置 AI 翻译连接");
         }
 
         var secret = _protector.Unprotect(profile.EncryptedApiKey);
@@ -57,14 +57,14 @@ public sealed class TranslationService
         {
             throw new TranslationException(
                 TranslationErrorKind.Configuration,
-                secret.WarningMessage ?? "无法读取 AI 连接的 API Key，请前往设置检查");
+                secret.WarningMessage ?? "无法读取 API Key");
         }
 
         if (string.IsNullOrWhiteSpace(secret.Value))
         {
             throw new TranslationException(
                 TranslationErrorKind.Configuration,
-                $"连接「{profile.Name}」尚未填写 API Key，请前往设置补充");
+                $"「{profile.Name}」未填写 API Key");
         }
 
         await foreach (var delta in _aiClient.StreamTranslateAsync(

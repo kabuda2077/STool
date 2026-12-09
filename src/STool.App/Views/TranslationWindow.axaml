@@ -54,7 +54,7 @@
                        Grid.Row="0"
                        Classes="flat-editor"
                        Text="{Binding SourceText, Mode=TwoWay}"
-                       Watermark="输入或粘贴文本，Enter 翻译，Shift + Enter 换行"
+                       Watermark="输入文本，Enter 翻译"
                        AcceptsReturn="True"
                        TextWrapping="Wrap"
                        BorderThickness="0"

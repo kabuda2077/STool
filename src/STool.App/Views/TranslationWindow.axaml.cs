@@ -10,7 +10,7 @@ namespace STool.App.Views;
 public partial class TranslationWindow : Window
 {
     private readonly TranslationViewModel? _viewModel;
-    private bool _allowClose;
+    private bool _isClosed;
 
     public TranslationWindow()
     {
@@ -23,16 +23,17 @@ public partial class TranslationWindow : Window
         DataContext = viewModel;
         Icon = AppIconFactory.CreateAppIcon();
 
-        _viewModel.FeedbackRequested += (msg, tone) => Feedback.Show(msg, tone);
-        _viewModel.CloseWindowRequested += HideWindow;
+        _viewModel.FeedbackRequested += OnViewModelFeedbackRequested;
+        _viewModel.CloseWindowRequested += CloseWindow;
 
         WindowChrome.PinToggled += pinned =>
             Feedback.Show(pinned ? "已置顶" : "已取消置顶", FeedbackTone.Normal);
-        WindowChrome.CloseRequested += HideWindow;
+        WindowChrome.CloseRequested += CloseWindow;
 
         SourceInputBox.AddHandler(KeyDownEvent, OnSourceKeyDown, RoutingStrategies.Tunnel);
         KeyDown += OnWindowKeyDown;
         Closing += OnWindowClosing;
+        Closed += OnWindowClosed;
     }
 
     public void FocusInput()
@@ -43,29 +44,37 @@ public partial class TranslationWindow : Window
 
     public void ForceClose()
     {
-        _allowClose = true;
+        _viewModel?.CancelActiveTranslation();
+        CloseWindow();
+    }
+
+    private void CloseWindow()
+    {
+        if (_isClosed) return;
         _viewModel?.CancelActiveTranslation();
         Close();
     }
 
-    private void HideWindow()
-    {
-        _viewModel?.CancelActiveTranslation();
-        FocusManager?.ClearFocus();
-        Hide();
-    }
-
     private void OnWindowClosing(object? sender, WindowClosingEventArgs e)
     {
-        if (_allowClose || e.CloseReason is WindowCloseReason.OSShutdown or WindowCloseReason.ApplicationShutdown)
+        _viewModel?.CancelActiveTranslation();
+    }
+
+    private void OnWindowClosed(object? sender, EventArgs e)
+    {
+        _isClosed = true;
+        _viewModel?.CancelActiveTranslation();
+        if (_viewModel is not null)
         {
-            _viewModel?.CancelActiveTranslation();
-            return;
+            _viewModel.FeedbackRequested -= OnViewModelFeedbackRequested;
+            _viewModel.CloseWindowRequested -= CloseWindow;
         }
 
-        e.Cancel = true;
-        HideWindow();
+        DataContext = null;
     }
+
+    private void OnViewModelFeedbackRequested(string msg, FeedbackTone tone) =>
+        Feedback.Show(msg, tone);
 
     private void OnSourceKeyDown(object? sender, KeyEventArgs e)
     {
@@ -87,7 +96,7 @@ public partial class TranslationWindow : Window
             }
             else
             {
-                HideWindow();
+                CloseWindow();
             }
         }
     }

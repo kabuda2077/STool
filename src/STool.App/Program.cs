@@ -66,10 +66,19 @@ internal static class Program
             .UsePlatformDetect()
             .With(new Win32PlatformOptions
             {
-                // Pure software rendering avoids pulling NVIDIA/ANGLE driver thread pools (~135 threads / ~350 MB)
-                // and eliminates 240Hz DwmRenderTimerLoop idle CPU wakeups on high-refresh displays.
-                RenderingMode = [Win32RenderingMode.Software],
-                CompositionMode = [Win32CompositionMode.RedirectionSurface]
+                // AngleEgl + LowLatencyDxgiSwapChain delivers full native refresh-rate GPU rendering (e.g. 240Hz)
+                // while sleeping cleanly at 0 ms/s CPU when idle in tray (unlike WinUIComposition's 240Hz DwmFlush loop).
+                RenderingMode = [Win32RenderingMode.AngleEgl, Win32RenderingMode.Software],
+                CompositionMode =
+                [
+                    Win32CompositionMode.LowLatencyDxgiSwapChain,
+                    Win32CompositionMode.WinUIComposition,
+                    Win32CompositionMode.RedirectionSurface
+                ]
+            })
+            .With(new SkiaOptions
+            {
+                MaxGpuResourceSizeBytes = 64 * 1024 * 1024
             })
             .LogToTrace();
 

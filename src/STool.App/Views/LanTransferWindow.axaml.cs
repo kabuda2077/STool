@@ -13,6 +13,8 @@ public partial class LanTransferWindow : Window
     private readonly LanTransferViewModel? _viewModel;
     private readonly Action<string>? _onBackgroundContinueNotice;
     private bool _allowClose;
+    private bool _closeLifecycleHandled;
+    private bool _isClosed;
 
     public LanTransferWindow()
     {
@@ -28,10 +30,10 @@ public partial class LanTransferWindow : Window
         DataContext = viewModel;
         Icon = AppIconFactory.CreateAppIcon();
 
-        _viewModel.FeedbackRequested += (msg, tone) => Feedback.Show(msg, tone);
+        _viewModel.FeedbackRequested += OnViewModelFeedbackRequested;
         WindowChrome.PinToggled += pinned =>
             Feedback.Show(pinned ? "已置顶" : "已取消置顶", FeedbackTone.Normal);
-        WindowChrome.CloseRequested += HandleCloseRequest;
+        WindowChrome.CloseRequested += RequestCloseWindow;
 
         AddHandler(DragDrop.DragEnterEvent, OnDragEnter);
         AddHandler(DragDrop.DragLeaveEvent, OnDragLeave);
@@ -39,6 +41,7 @@ public partial class LanTransferWindow : Window
         QrPopover.Opened += (_, _) => QrPopoverTrigger.Classes.Set("active", true);
         QrPopover.Closed += (_, _) => QrPopoverTrigger.Classes.Set("active", false);
         Closing += OnWindowClosing;
+        Closed += OnWindowClosed;
     }
 
     public async Task PrepareAndStartAsync()
@@ -51,17 +54,30 @@ public partial class LanTransferWindow : Window
 
     public void ForceClose()
     {
+        if (_isClosed) return;
         _allowClose = true;
         QrPopover.IsOpen = false;
         Close();
     }
 
-    private void HandleCloseRequest()
+    private void RequestCloseWindow()
+    {
+        if (_isClosed) return;
+        Close();
+    }
+
+    private void OnWindowClosing(object? sender, WindowClosingEventArgs e)
     {
         QrPopover.IsOpen = false;
-        FocusManager?.ClearFocus();
-        if (_viewModel is not null)
+        if (_allowClose || e.CloseReason is WindowCloseReason.OSShutdown or WindowCloseReason.ApplicationShutdown)
         {
+            _viewModel?.SetWindowVisible(false);
+            return;
+        }
+
+        if (!_closeLifecycleHandled && _viewModel is not null)
+        {
+            _closeLifecycleHandled = true;
             _viewModel.SetWindowVisible(false);
             _viewModel.HandleWindowCloseLifecycle(out var notice);
             if (!string.IsNullOrWhiteSpace(notice))
@@ -69,22 +85,23 @@ public partial class LanTransferWindow : Window
                 _onBackgroundContinueNotice?.Invoke(notice);
             }
         }
-
-        Hide();
     }
 
-    private void OnWindowClosing(object? sender, WindowClosingEventArgs e)
+    private void OnWindowClosed(object? sender, EventArgs e)
     {
-        if (_allowClose || e.CloseReason is WindowCloseReason.OSShutdown or WindowCloseReason.ApplicationShutdown)
+        _isClosed = true;
+        QrPopover.IsOpen = false;
+        if (_viewModel is not null)
         {
-            QrPopover.IsOpen = false;
-            _viewModel?.SetWindowVisible(false);
-            return;
+            _viewModel.FeedbackRequested -= OnViewModelFeedbackRequested;
+            _viewModel.SetWindowVisible(false);
         }
 
-        e.Cancel = true;
-        HandleCloseRequest();
+        DataContext = null;
     }
+
+    private void OnViewModelFeedbackRequested(string msg, FeedbackTone tone) =>
+        Feedback.Show(msg, tone);
 
     private void OnToggleQrPopoverClick(object? sender, RoutedEventArgs e)
     {

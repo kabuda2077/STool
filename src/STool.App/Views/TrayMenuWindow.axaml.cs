@@ -24,7 +24,7 @@ public partial class TrayMenuWindow : Window
     private readonly Action _onExitApp;
     private int _anchorPhysicalX;
     private int _anchorPhysicalY;
-    private bool _allowClose;
+    private bool _isClosing;
 
     public TrayMenuWindow()
     {
@@ -42,19 +42,6 @@ public partial class TrayMenuWindow : Window
         Opened += OnMenuOpened;
         Deactivated += (_, _) => Dismiss();
         KeyDown += OnMenuKeyDown;
-        Closing += OnMenuClosing;
-    }
-
-    private void OnMenuClosing(object? sender, WindowClosingEventArgs e)
-    {
-        if (_allowClose || e.CloseReason is WindowCloseReason.OSShutdown or WindowCloseReason.ApplicationShutdown)
-        {
-            return;
-        }
-
-        // Prevent Alt+F4 from permanently destroying the reused tray menu window.
-        e.Cancel = true;
-        Dismiss();
     }
 
     public void ShowAtPhysicalCursor(int physicalX, int physicalY)
@@ -190,15 +177,13 @@ public partial class TrayMenuWindow : Window
 
     public void Dismiss()
     {
-        if (IsVisible)
-        {
-            Hide();
-        }
+        if (_isClosing) return;
+        _isClosing = true;
+        Close();
     }
 
     public void ForceClose()
     {
-        _allowClose = true;
-        Close();
+        Dismiss();
     }
 }

@@ -137,6 +137,11 @@ public sealed partial class SettingsViewModel : ObservableObject
         return false;
     }
 
+    public void ClearPendingGuardAction()
+    {
+        _pendingGuardAction = null;
+    }
+
     public void LoadFromConfig(AppConfig config)
     {
         _suppressAutoSave = true;

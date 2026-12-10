@@ -293,10 +293,20 @@ public partial class App : Application
         _trayIcon.RightClicked += (px, py) => Dispatcher.UIThread.Post(() =>
         {
             if (_isShuttingDown) return;
-            // DESIGN.md §4.6: Lazy-construct custom minimal tray menu on first right-click.
-            _trayMenuWindow ??= new TrayMenuWindow(
-                onOpenSettings: () => ShowSettingsWindow(),
-                onExitApp: () => desktop.Shutdown());
+            if (_trayMenuWindow is null)
+            {
+                var menu = new TrayMenuWindow(
+                    onOpenSettings: () => ShowSettingsWindow(),
+                    onExitApp: () => desktop.Shutdown());
+                menu.Closed += (_, _) =>
+                {
+                    if (ReferenceEquals(_trayMenuWindow, menu))
+                    {
+                        _trayMenuWindow = null;
+                    }
+                };
+                _trayMenuWindow = menu;
+            }
             _trayMenuWindow.ShowAtPhysicalCursor(px, py);
         });
         _trayIcon.SystemThemeChanged += () => Dispatcher.UIThread.Post(() =>
@@ -354,38 +364,76 @@ public partial class App : Application
 
     private void ShowSettingsWindow(int? initialTabIndex = null)
     {
-        if (_settingsViewModel is null) return;
+        if (_settingsViewModel is null || _isShuttingDown) return;
 
         if (initialTabIndex.HasValue)
         {
             _settingsViewModel.SelectedTabIndex = initialTabIndex.Value;
         }
 
-        _settingsWindow ??= new SettingsWindow(_settingsViewModel);
+        if (_settingsWindow is null)
+        {
+            var win = new SettingsWindow(_settingsViewModel);
+            win.Closed += (_, _) =>
+            {
+                if (ReferenceEquals(_settingsWindow, win))
+                {
+                    _settingsWindow = null;
+                }
+            };
+            _settingsWindow = win;
+        }
+
         WindowPresentationHelper.PresentSmoothly(_settingsWindow);
     }
 
     private void ShowTranslationWindow(string? initialSourceText = null)
     {
-        if (_translationViewModel is null) return;
+        if (_translationViewModel is null || _isShuttingDown) return;
 
-        _translationWindow ??= new TranslationWindow(_translationViewModel);
+        if (_translationWindow is null)
+        {
+            var win = new TranslationWindow(_translationViewModel);
+            win.Closed += (_, _) =>
+            {
+                if (ReferenceEquals(_translationWindow, win))
+                {
+                    _translationWindow = null;
+                }
+            };
+            _translationWindow = win;
+        }
+
         if (!string.IsNullOrWhiteSpace(initialSourceText))
         {
             _translationViewModel.LoadSourceAndTranslate(initialSourceText);
         }
 
-        WindowPresentationHelper.PresentSmoothly(_translationWindow, () => _translationWindow.FocusInput());
+        var target = _translationWindow;
+        WindowPresentationHelper.PresentSmoothly(target, () => target.FocusInput());
     }
 
     private void ShowClipboardWindow()
     {
-        if (_clipboardViewModel is null) return;
+        if (_clipboardViewModel is null || _isShuttingDown) return;
 
-        _clipboardWindow ??= new ClipboardWindow(_clipboardViewModel);
+        if (_clipboardWindow is null)
+        {
+            var win = new ClipboardWindow(_clipboardViewModel);
+            win.Closed += (_, _) =>
+            {
+                if (ReferenceEquals(_clipboardWindow, win))
+                {
+                    _clipboardWindow = null;
+                }
+            };
+            _clipboardWindow = win;
+        }
+
         // Populate records & cached thumbnails BEFORE revealing window so Frame 1 renders full content.
         _clipboardViewModel.RefreshList();
-        WindowPresentationHelper.PresentSmoothly(_clipboardWindow, () => _clipboardWindow.FocusSearch());
+        var target = _clipboardWindow;
+        WindowPresentationHelper.PresentSmoothly(target, () => target.FocusSearch());
     }
 
     private void ShowLanTransferWindow()
@@ -395,24 +443,36 @@ public partial class App : Application
 
     private async Task ShowLanTransferWindowAsync()
     {
-        if (_lanTransferViewModel is null || _isOpeningLanTransfer) return;
+        if (_lanTransferViewModel is null || _isOpeningLanTransfer || _isShuttingDown) return;
         _isOpeningLanTransfer = true;
         try
         {
-            _lanTransferWindow ??= new LanTransferWindow(
-                _lanTransferViewModel,
-                notice => Dispatcher.UIThread.Post(() =>
-                {
-                    if (_settingsWindow is { IsVisible: true })
+            if (_lanTransferWindow is null)
+            {
+                var created = new LanTransferWindow(
+                    _lanTransferViewModel,
+                    notice => Dispatcher.UIThread.Post(() =>
                     {
-                        _settingsWindow.ShowFeedback(notice, FeedbackTone.Normal);
+                        if (_settingsWindow is { IsVisible: true })
+                        {
+                            _settingsWindow.ShowFeedback(notice, FeedbackTone.Normal);
+                        }
+                    }));
+                created.Closed += (_, _) =>
+                {
+                    if (ReferenceEquals(_lanTransferWindow, created))
+                    {
+                        _lanTransferWindow = null;
                     }
-                }));
+                };
+                _lanTransferWindow = created;
+            }
 
-            if (!_lanTransferWindow.IsVisible)
+            var target = _lanTransferWindow;
+            if (!target.IsVisible)
             {
                 // Let Kestrel bind & generate QR/pair code before revealing (250ms cap so UI stays snappy).
-                var startTask = _lanTransferWindow.PrepareAndStartAsync();
+                var startTask = target.PrepareAndStartAsync();
                 _ = startTask.ContinueWith(
                     t => _services?.GetService<DiagnosticLogger>()?.Error("LanTransfer", "Failed starting LAN transfer server", t.Exception),
                     TaskContinuationOptions.OnlyOnFaulted);
@@ -420,16 +480,16 @@ public partial class App : Application
             }
             else
             {
-                var startTask = _lanTransferWindow.PrepareAndStartAsync();
+                var startTask = target.PrepareAndStartAsync();
                 _ = startTask.ContinueWith(
                     t => _services?.GetService<DiagnosticLogger>()?.Error("LanTransfer", "Failed refreshing LAN transfer server", t.Exception),
                     TaskContinuationOptions.OnlyOnFaulted);
             }
 
-            if (!_isShuttingDown)
+            if (!_isShuttingDown && ReferenceEquals(_lanTransferWindow, target))
             {
                 _lanTransferViewModel.SetWindowVisible(true);
-                WindowPresentationHelper.PresentSmoothly(_lanTransferWindow);
+                WindowPresentationHelper.PresentSmoothly(target);
             }
         }
         catch (Exception ex)

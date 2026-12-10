@@ -13,7 +13,7 @@ public partial class ClipboardWindow : Window
 {
     private readonly ClipboardViewModel? _viewModel;
     private ImageQuickLookWindow? _quickLookWindow;
-    private bool _allowClose;
+    private bool _isClosed;
 
     public ClipboardWindow()
     {
@@ -26,17 +26,18 @@ public partial class ClipboardWindow : Window
         DataContext = viewModel;
         Icon = AppIconFactory.CreateAppIcon();
 
-        _viewModel.FeedbackRequested += (msg, tone) => Feedback.Show(msg, tone);
-        _viewModel.CloseWindowRequested += HideWindow;
+        _viewModel.FeedbackRequested += OnViewModelFeedbackRequested;
+        _viewModel.CloseWindowRequested += CloseWindow;
         _viewModel.QuickLookRequested += OpenQuickLookWindow;
 
         WindowChrome.PinToggled += pinned =>
             Feedback.Show(pinned ? "已置顶" : "已取消置顶", FeedbackTone.Normal);
-        WindowChrome.CloseRequested += HideWindow;
+        WindowChrome.CloseRequested += CloseWindow;
 
         AddHandler(KeyDownEvent, OnWindowTunnelKeyDown, RoutingStrategies.Tunnel);
         AddHandler(TextInputEvent, OnWindowTextInput, RoutingStrategies.Bubble);
         Closing += OnWindowClosing;
+        Closed += OnWindowClosed;
     }
 
     public void FocusSearch()
@@ -53,29 +54,38 @@ public partial class ClipboardWindow : Window
 
     public void ForceClose()
     {
-        _allowClose = true;
+        CloseQuickLook();
+        CloseWindow();
+    }
+
+    private void CloseWindow()
+    {
+        if (_isClosed) return;
         CloseQuickLook();
         Close();
     }
 
-    private void HideWindow()
-    {
-        CloseQuickLook();
-        FocusManager?.ClearFocus();
-        Hide();
-    }
-
     private void OnWindowClosing(object? sender, WindowClosingEventArgs e)
     {
-        if (_allowClose || e.CloseReason is WindowCloseReason.OSShutdown or WindowCloseReason.ApplicationShutdown)
+        CloseQuickLook();
+    }
+
+    private void OnWindowClosed(object? sender, EventArgs e)
+    {
+        _isClosed = true;
+        CloseQuickLook();
+        if (_viewModel is not null)
         {
-            CloseQuickLook();
-            return;
+            _viewModel.FeedbackRequested -= OnViewModelFeedbackRequested;
+            _viewModel.CloseWindowRequested -= CloseWindow;
+            _viewModel.QuickLookRequested -= OpenQuickLookWindow;
         }
 
-        e.Cancel = true;
-        HideWindow();
+        DataContext = null;
     }
+
+    private void OnViewModelFeedbackRequested(string msg, FeedbackTone tone) =>
+        Feedback.Show(msg, tone);
 
     private void CloseQuickLook()
     {
@@ -131,7 +141,7 @@ public partial class ClipboardWindow : Window
             }
             else
             {
-                HideWindow();
+                CloseWindow();
             }
 
             return;

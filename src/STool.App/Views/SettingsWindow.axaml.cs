@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -12,6 +13,7 @@ public partial class SettingsWindow : Window
 {
     private readonly SettingsViewModel? _viewModel;
     private bool _allowClose;
+    private bool _isClosed;
 
     public SettingsWindow()
     {
@@ -26,15 +28,8 @@ public partial class SettingsWindow : Window
 
         NavTabs.SelectionGuard = idx => _viewModel.CanSwitchTab(idx);
         NavTabs.SelectedIndexChanged += UpdateVisibleTab;
-        _viewModel.PropertyChanged += (_, args) =>
-        {
-            if (args.PropertyName == nameof(SettingsViewModel.SelectedTabIndex))
-            {
-                UpdateVisibleTab(_viewModel.SelectedTabIndex);
-            }
-        };
-
-        _viewModel.FeedbackRequested += (msg, tone) => Feedback.Show(msg, tone);
+        _viewModel.PropertyChanged += OnViewModelPropertyChanged;
+        _viewModel.FeedbackRequested += OnViewModelFeedbackRequested;
 
         HkScreenshot.BindingCaptured += b => _viewModel.UpdateHotkey(HotkeyAction.Screenshot, b);
         HkTranslate.BindingCaptured += b => _viewModel.UpdateHotkey(HotkeyAction.Translate, b);
@@ -51,8 +46,9 @@ public partial class SettingsWindow : Window
             }
         };
 
-        WindowChrome.CloseRequested += RequestHideOrClose;
+        WindowChrome.CloseRequested += RequestCloseWindow;
         Closing += OnWindowClosing;
+        Closed += OnWindowClosed;
 
         UpdateVisibleTab(_viewModel.SelectedTabIndex);
     }
@@ -62,25 +58,15 @@ public partial class SettingsWindow : Window
 
     public void ForceClose()
     {
+        if (_isClosed) return;
         _allowClose = true;
         Close();
     }
 
-    private void RequestHideOrClose()
+    private void RequestCloseWindow()
     {
-        if (_viewModel is not null && !_viewModel.CanCloseWindow(() => HideWindowCleanly()))
-        {
-            return;
-        }
-
-        HideWindowCleanly();
-    }
-
-    private void HideWindowCleanly()
-    {
-        // Clear focus so hidden TextBox caret blink timers don't wake the UI thread while idle in tray.
-        FocusManager?.ClearFocus();
-        Hide();
+        if (_isClosed) return;
+        Close();
     }
 
     private void OnWindowClosing(object? sender, WindowClosingEventArgs e)
@@ -90,10 +76,42 @@ public partial class SettingsWindow : Window
             return;
         }
 
-        // Keep app alive in tray on window close; guard unsaved AI edits first.
-        e.Cancel = true;
-        RequestHideOrClose();
+        if (_viewModel is not null && !_viewModel.CanCloseWindow(() =>
+        {
+            if (!_isClosed)
+            {
+                _allowClose = true;
+                Close();
+            }
+        }))
+        {
+            e.Cancel = true;
+        }
     }
+
+    private void OnWindowClosed(object? sender, EventArgs e)
+    {
+        _isClosed = true;
+        if (_viewModel is not null)
+        {
+            _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+            _viewModel.FeedbackRequested -= OnViewModelFeedbackRequested;
+            _viewModel.ClearPendingGuardAction();
+        }
+
+        DataContext = null;
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (_viewModel is not null && args.PropertyName == nameof(SettingsViewModel.SelectedTabIndex))
+        {
+            UpdateVisibleTab(_viewModel.SelectedTabIndex);
+        }
+    }
+
+    private void OnViewModelFeedbackRequested(string msg, FeedbackTone tone) =>
+        Feedback.Show(msg, tone);
 
     private void UpdateVisibleTab(int index)
     {

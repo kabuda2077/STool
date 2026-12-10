@@ -7,7 +7,7 @@
 ## 1. 技术栈与目录规划
 
 - **运行时与框架**：`.NET 10 (C#)`、`net10.0-windows`（桌面端平台层与浮层） / `net10.0`（纯内核层）
-- **桌面 UI**：**Avalonia UI**（Skia 纯软件渲染 + `RedirectionSurface` 组合，避免常驻托盘拉起独显/ANGLE 线程池与高刷屏后台 `DwmRenderTimerLoop` 空转；保持一致的高 DPI 排版与动效）
+- **桌面 UI**：**Avalonia UI**（Skia `AngleEgl` GPU 硬件加速 + `LowLatencyDxgiSwapChain` 组合 + `64 MB` Skia GPU 缓存上限 + 窗口关闭即销毁合成目标并退订长生命周期 ViewModel 事件，兼顾高刷屏原生满帧流畅度与 0 窗口托盘常驻 `0 ms/s` 空转）
 - **MVVM 与依赖注入**：`CommunityToolkit.Mvvm` + `Microsoft.Extensions.DependencyInjection`
 - **Win32 / WinRT 互操作**：`Microsoft.Windows.CsWin32`（强类型源生成 P/Invoke，杜绝手写错误结构与 64 位截断）
 - **存储与检索**：SQLite + FTS5（`Microsoft.Data.Sqlite`）

@@ -390,6 +390,7 @@ public partial class ScreenshotOverlayWindow : Window
             if (_activeTool == AnnotationTool.Text)
             {
                 BeginInlineText(physPt, logicalPt);
+                e.Handled = true;
                 return;
             }
 
@@ -541,10 +542,13 @@ public partial class ScreenshotOverlayWindow : Window
     private void OnOverlayPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
         if (_dragMode == DragMode.None) return;
-        e.Pointer.Capture(null);
 
+        // Clear _dragMode BEFORE releasing pointer capture: Avalonia raises PointerCaptureLost
+        // synchronously inside Capture(null), which must see DragMode.None so it does not discard
+        // the in-progress annotation or cancel single-click window snap before commit.
         var mode = _dragMode;
         _dragMode = DragMode.None;
+        e.Pointer.Capture(null);
 
         if (mode == DragMode.NewSelection)
         {
@@ -569,6 +573,15 @@ public partial class ScreenshotOverlayWindow : Window
             _inProgressAnnotation = null;
             CaptureCanvas.ActiveAnnotation = null;
 
+            var releasePhys = ToPhysical(e.GetPosition(CaptureCanvas));
+            item.End = releasePhys;
+            if (item.Tool == AnnotationTool.Pen &&
+                (item.Points.Count == 0 ||
+                 Math.Abs(releasePhys.X - item.Points[^1].X) + Math.Abs(releasePhys.Y - item.Points[^1].Y) >= 1.0))
+            {
+                item.Points.Add(releasePhys);
+            }
+
             var valid = item.Tool == AnnotationTool.Pen
                 ? item.Points.Count >= 2
                 : Math.Abs(item.End.X - item.Start.X) >= 3 || Math.Abs(item.End.Y - item.Start.Y) >= 3;
@@ -576,6 +589,10 @@ public partial class ScreenshotOverlayWindow : Window
             {
                 _history.Commit(item);
                 UpdateToolbarVisuals();
+            }
+            else
+            {
+                item.DisposeCachedResources();
             }
 
             CaptureCanvas.InvalidateVisual();
